@@ -1,0 +1,227 @@
+{
+ "title": "Kubernetes Autoscaling",
+ "aspect": "16:9",
+ "theme": "light",
+ "accent": "blue",
+ "scenes": [
+  {
+   "title": "Kubernetes",
+   "duration": 5,
+   "transition": "fade",
+   "elements": [
+    {
+     "type": "title",
+     "kicker": "KUBERNETES",
+     "text": "**Autoscaling** ทำงานยังไง?",
+     "sub": "เมื่อผู้ใช้เพิ่ม Pod ก็เพิ่มตาม"
+    },
+    {
+     "type": "character",
+     "who": "pip",
+     "mood": "excited",
+     "pose": "wave",
+     "x": 86,
+     "y": 72,
+     "say": "มาดูกันเลย!",
+     "at": 1
+    }
+   ],
+   "caption": "เมื่อคนเข้าเยอะ ระบบจะเพิ่ม Pod ให้เอง"
+  },
+  {
+   "title": "ผู้ใช้เพิ่มขึ้น",
+   "duration": 7,
+   "transition": "slide",
+   "elements": [
+    {
+     "id": "users",
+     "type": "emoji",
+     "emoji": "👥",
+     "label": "ผู้ใช้",
+     "x": 20,
+     "y": 50
+    },
+    {
+     "id": "p1",
+     "type": "node",
+     "label": "Pod 1",
+     "icon": "box",
+     "x": 78,
+     "y": 50,
+     "color": "red",
+     "badge": "หนักมาก"
+    },
+    {
+     "type": "arrow",
+     "from": "users",
+     "to": "p1",
+     "label": "คำขอ",
+     "flow": true
+    },
+    {
+     "type": "counter",
+     "from": 100,
+     "to": 5000,
+     "label": "ผู้ใช้พร้อมกัน",
+     "x": 50,
+     "y": 76,
+     "at": 1,
+     "color": "orange"
+    }
+   ],
+   "caption": "ยิ่งคนเข้ามาเยอะ Pod เดียวก็รับไม่ไหว"
+  },
+  {
+   "title": "HPA ตรวจ CPU",
+   "duration": 7,
+   "transition": "slide",
+   "elements": [
+    {
+     "id": "hpa",
+     "type": "node",
+     "label": "HPA",
+     "sub": "ตัวตรวจ",
+     "icon": "gauge",
+     "x": 18,
+     "y": 50,
+     "color": "purple"
+    },
+    {
+     "id": "dep",
+     "type": "node",
+     "label": "Deployment",
+     "icon": "layers",
+     "x": 50,
+     "y": 50,
+     "color": "blue"
+    },
+    {
+     "id": "pod",
+     "type": "node",
+     "label": "Pod ใหม่",
+     "icon": "box",
+     "x": 82,
+     "y": 50,
+     "color": "green"
+    },
+    {
+     "type": "arrow",
+     "from": "hpa",
+     "to": "dep",
+     "label": "สั่งเพิ่ม",
+     "at": 1.5
+    },
+    {
+     "type": "arrow",
+     "from": "dep",
+     "to": "pod",
+     "label": "สร้างเพิ่ม",
+     "at": 3
+    }
+   ],
+   "captions": [
+    {
+     "at": 0,
+     "text": "HPA คอยดู CPU ของ Pod ทุกช่วงเวลา"
+    },
+    {
+     "at": 3,
+     "text": "CPU สูงเกินเป้า จึงสั่งเพิ่ม Pod"
+    }
+   ]
+  },
+  {
+   "title": "กราฟ CPU และ Pod",
+   "duration": 8,
+   "transition": "zoom",
+   "elements": [
+    {
+     "id": "chart",
+     "type": "line",
+     "title": "CPU (%) และจำนวน Pod",
+     "labels": [
+      "0",
+      "2",
+      "4",
+      "6",
+      "8",
+      "10"
+     ],
+     "series": [
+      {
+       "name": "CPU %",
+       "values": [
+        35,
+        72,
+        90,
+        58,
+        40,
+        38
+       ]
+      },
+      {
+       "name": "Pod",
+       "values": [
+        2,
+        4,
+        6,
+        6,
+        4,
+        3
+       ]
+      }
+     ],
+     "unit": "%"
+    }
+   ],
+   "captions": [
+    {
+     "at": 0,
+     "text": "ผู้ใช้มาเพิ่ม CPU จึงพุ่งขึ้น"
+    },
+    {
+     "at": 4,
+     "text": "Pod เพิ่มแล้ว CPU ต่อเครื่องลดลง"
+    },
+    {
+     "at": 6.5,
+     "text": "คนน้อยลง Pod ก็ลดลงตาม"
+    }
+   ]
+  },
+  {
+   "title": "สรุป",
+   "duration": 6,
+   "transition": "up",
+   "elements": [
+    {
+     "type": "list",
+     "items": [
+      {
+       "text": "ผู้ใช้เพิ่ม → CPU สูง",
+       "icon": "users"
+      },
+      {
+       "text": "HPA สั่งเพิ่ม Pod",
+       "icon": "trending-up"
+      },
+      {
+       "text": "คนน้อยลง → Pod ลดลง",
+       "icon": "trending-down"
+      }
+     ]
+    },
+    {
+     "type": "character",
+     "who": "nova",
+     "mood": "happy",
+     "x": 14,
+     "y": 72,
+     "say": "เข้าใจแล้ว!",
+     "at": 2.5
+    }
+   ],
+   "caption": "สรุป: Pod ขยายและหดตามโหลดอัตโนมัติ"
+  }
+ ]
+}

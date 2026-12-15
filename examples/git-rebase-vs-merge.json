@@ -1,0 +1,238 @@
+{
+ "title": "Git rebase vs merge",
+ "theme": "dark",
+ "accent": "orange",
+ "scenes": [
+  {
+   "elements": [
+    {
+     "type": "title",
+     "text": "**Rebase** กับ **Merge** ต่างกันยังไง?",
+     "sub": "สองวิธีรวมงานจาก branch เข้าด้วยกัน",
+     "kicker": "GIT"
+    },
+    {
+     "type": "character",
+     "who": "pip",
+     "mood": "excited",
+     "pose": "wave",
+     "x": 86,
+     "y": 72,
+     "say": "มาดูกัน!",
+     "at": 1
+    }
+   ],
+   "caption": "ทั้งคู่รวมงานได้ แต่ประวัติที่เหลือไม่เหมือนกัน"
+  },
+  {
+   "title": "Merge: เก็บประวัติจริง",
+   "elements": [
+    {
+     "id": "main",
+     "type": "node",
+     "label": "main",
+     "icon": "git-branch",
+     "x": 20,
+     "y": 38,
+     "color": "blue"
+    },
+    {
+     "id": "feat",
+     "type": "node",
+     "label": "feature",
+     "icon": "git-branch",
+     "x": 20,
+     "y": 66,
+     "color": "green"
+    },
+    {
+     "id": "m",
+     "type": "node",
+     "label": "merge commit",
+     "icon": "git-merge",
+     "shape": "circle",
+     "x": 78,
+     "y": 50,
+     "color": "purple"
+    },
+    {
+     "type": "arrow",
+     "from": "main",
+     "to": "m",
+     "label": "รวมเข้า",
+     "at": 1.5
+    },
+    {
+     "type": "arrow",
+     "from": "feat",
+     "to": "m",
+     "label": "รวมเข้า",
+     "style": "dashed",
+     "at": 2
+    }
+   ],
+   "caption": "merge สร้าง commit ใหม่ที่เชื่อมสองสาย"
+  },
+  {
+   "title": "Merge: คำสั่งและผล",
+   "elements": [
+    {
+     "type": "terminal",
+     "title": "zsh",
+     "lines": [
+      {
+       "cmd": "git checkout main"
+      },
+      {
+       "cmd": "git merge feature"
+      },
+      {
+       "out": "Merge made by the 'ort' strategy."
+      },
+      {
+       "cmd": "git log --oneline --graph"
+      },
+      {
+       "out": "*   a1b2c3 Merge branch 'feature'"
+      },
+      {
+       "out": "|\\  "
+      },
+      {
+       "out": "| * 9f8e7d add login"
+      },
+      {
+       "out": "* 4c5d6e fix header"
+      }
+     ]
+    }
+   ],
+   "caption": "ประวัติเห็นชัดว่า feature เคยแยกออกไปเมื่อไหร่"
+  },
+  {
+   "title": "Rebase: เขียนประวัติใหม่",
+   "elements": [
+    {
+     "id": "base",
+     "type": "node",
+     "label": "main",
+     "icon": "git-branch",
+     "x": 18,
+     "y": 50,
+     "color": "blue"
+    },
+    {
+     "id": "c1",
+     "type": "node",
+     "label": "C1 ใหม่",
+     "icon": "pencil",
+     "shape": "circle",
+     "x": 45,
+     "y": 50,
+     "color": "green"
+    },
+    {
+     "id": "c2",
+     "type": "node",
+     "label": "C2 ใหม่",
+     "icon": "pencil",
+     "shape": "circle",
+     "x": 72,
+     "y": 50,
+     "color": "green",
+     "badge": "ใหม่"
+    },
+    {
+     "type": "arrow",
+     "from": "base",
+     "to": "c1",
+     "label": "ต่อจาก main"
+    },
+    {
+     "type": "arrow",
+     "from": "c1",
+     "to": "c2",
+     "label": "commit ใหม่"
+    },
+    {
+     "type": "callout",
+     "text": "hash เปลี่ยนทั้งหมด",
+     "target": "c2",
+     "at": 2.5
+    }
+   ],
+   "caption": "rebase ย้าย commit ของ feature ไปต่อท้าย main"
+  },
+  {
+   "title": "Rebase: คำสั่งและผล",
+   "elements": [
+    {
+     "type": "terminal",
+     "title": "zsh",
+     "lines": [
+      {
+       "cmd": "git checkout feature"
+      },
+      {
+       "cmd": "git rebase main"
+      },
+      {
+       "out": "Successfully rebased and updated refs/heads/feature."
+      },
+      {
+       "cmd": "git checkout main"
+      },
+      {
+       "cmd": "git merge feature"
+      },
+      {
+       "out": "Fast-forward"
+      },
+      {
+       "cmd": "git log --oneline --graph"
+      },
+      {
+       "out": "* 2e3f4a add login"
+      },
+      {
+       "out": "* 7b8c9d fix header"
+      }
+     ]
+    }
+   ],
+   "caption": "ผลคือประวัติเป็นเส้นตรง แต่ห้ามใช้กับ commit ที่ push แล้ว"
+  },
+  {
+   "title": "สรุป",
+   "elements": [
+    {
+     "type": "list",
+     "items": [
+      {
+       "text": "**merge**: เก็บประวัติจริง มี merge commit",
+       "icon": "git-merge"
+      },
+      {
+       "text": "**rebase**: เขียนประวัติใหม่ให้เป็นเส้นตรง",
+       "icon": "git-branch"
+      },
+      {
+       "text": "อย่า rebase commit ที่คนอื่นดึงไปแล้ว",
+       "icon": "triangle-alert"
+      }
+     ]
+    },
+    {
+     "type": "character",
+     "who": "nova",
+     "mood": "happy",
+     "x": 14,
+     "y": 72,
+     "say": "เข้าใจแล้ว!",
+     "at": 2.5
+    }
+   ],
+   "caption": "เลือกตามว่าอยากได้ประวัติแบบไหน"
+  }
+ ]
+}

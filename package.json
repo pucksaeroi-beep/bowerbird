@@ -1,0 +1,40 @@
+{
+  "name": "bowerbird",
+  "version": "0.1.0",
+  "description": "Cheap models draw animated explainers: Haiku writes a short scene script, Bowerbird animates it with Remotion and exports MP4, GIF or a self-contained HTML page",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "web": "vite",
+    "build": "vite build && vite build -c vite.player.config.mjs && node scripts/bundle-remotion.mjs",
+    "studio": "remotion studio src/remotion/index.ts",
+    "check": "tsc --noEmit -p .",
+    "test": "node --test test/*.test.mjs && cd src-tauri && cargo test --lib",
+    "dist": "tauri build",
+    "install-app": "node scripts/install-app.mjs",
+    "release": "node scripts/release.mjs"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans-thai": "5.3.1",
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@remotion/player": "4.0.544",
+    "@tauri-apps/api": "2.13.0",
+    "lucide-react": "1.91.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.544"
+  },
+  "devDependencies": {
+    "@remotion/bundler": "4.0.544",
+    "@remotion/cli": "4.0.544",
+    "@remotion/renderer": "4.0.544",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/react": "19.1.2",
+    "@types/react-dom": "19.1.2",
+    "@vitejs/plugin-react": "4.5.2",
+    "typescript": "5.8.3",
+    "vite": "6.3.5"
+  }
+}

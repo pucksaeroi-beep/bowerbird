@@ -1,0 +1,164 @@
+{
+ "title": "ออม 50 บาททุกวัน",
+ "aspect": "9:16",
+ "theme": "candy",
+ "accent": "orange",
+ "scenes": [
+  {
+   "title": "ออม 50 บาททุกวัน",
+   "elements": [
+    {
+     "type": "title",
+     "text": "**50 บาท** ต่อวัน",
+     "sub": "ทำไมถึงคุ้มกว่าที่คิด?",
+     "kicker": "เงินเล็ก ๆ ทำอะไรได้บ้าง"
+    },
+    {
+     "type": "character",
+     "who": "pip",
+     "mood": "excited",
+     "pose": "wave",
+     "x": 84,
+     "y": 70,
+     "say": "มาดูกัน!",
+     "at": 1.2
+    }
+   ],
+   "caption": "วันละ 50 บาท ฟังดูน้อย แต่ลองคิดดู"
+  },
+  {
+   "title": "ถามกันหน่อย",
+   "elements": [
+    {
+     "type": "character",
+     "who": "mo",
+     "mood": "thinking",
+     "x": 16,
+     "y": 68,
+     "say": "50 บาทเอง น้อยไปไหม?",
+     "at": 0.5
+    },
+    {
+     "type": "character",
+     "who": "pip",
+     "mood": "happy",
+     "x": 84,
+     "y": 68,
+     "say": "ไม่น้อยเลย! ลองคูณดู",
+     "at": 3
+    }
+   ],
+   "caption": "แมวสงสัย นกบอกว่าลองคำนวณดู"
+  },
+  {
+   "title": "ต่อปีได้เท่าไร?",
+   "elements": [
+    {
+     "type": "counter",
+     "from": 0,
+     "to": 18250,
+     "prefix": "฿",
+     "label": "ออมได้ต่อปี (50 × 365 วัน)",
+     "x": 50,
+     "y": 42,
+     "color": "orange",
+     "scale": 1.3
+    },
+    {
+     "type": "character",
+     "who": "mo",
+     "mood": "surprised",
+     "x": 16,
+     "y": 70,
+     "say": "โห! เป็นหมื่นเลย",
+     "at": 3.5
+    }
+   ],
+   "caption": "50 บาท × 365 วัน = 18,250 บาทต่อปี"
+  },
+  {
+   "title": "5 ปีเป็นยังไง?",
+   "elements": [
+    {
+     "id": "chart",
+     "type": "line",
+     "title": "เงินออมสะสม (บาท)",
+     "labels": [
+      "ปี 1",
+      "ปี 2",
+      "ปี 3",
+      "ปี 4",
+      "ปี 5"
+     ],
+     "series": [
+      {
+       "name": "เงินออม",
+       "values": [
+        18250,
+        36500,
+        54750,
+        73000,
+        91250
+       ]
+      }
+     ]
+    },
+    {
+     "type": "character",
+     "who": "pip",
+     "mood": "happy",
+     "pose": "point",
+     "x": 84,
+     "y": 72,
+     "say": "ยิ่งนานยิ่งโต!",
+     "at": 4
+    }
+   ],
+   "caption": "เงินก้อนนี้โตขึ้นทุกปีแบบไม่หยุด"
+  },
+  {
+   "title": "สรุป",
+   "elements": [
+    {
+     "type": "counter",
+     "from": 0,
+     "to": 91250,
+     "prefix": "฿",
+     "label": "ออมได้ใน 5 ปี",
+     "x": 50,
+     "y": 40,
+     "color": "green",
+     "scale": 1.4,
+     "at": 0.5
+    },
+    {
+     "type": "text",
+     "text": "เริ่มวันนี้ **ทีละ 50 บาท**",
+     "size": "m",
+     "align": "center",
+     "at": 3
+    },
+    {
+     "type": "character",
+     "who": "mo",
+     "mood": "excited",
+     "pose": "cheer",
+     "x": 16,
+     "y": 70,
+     "say": "ไปเก็บเงินกัน!",
+     "at": 4
+    },
+    {
+     "type": "character",
+     "who": "pip",
+     "mood": "excited",
+     "pose": "cheer",
+     "x": 84,
+     "y": 70,
+     "at": 4.5
+    }
+   ],
+   "caption": "ไม่ต้องรวยก่อนถึงจะออม เริ่มจากวันนี้เลย"
+  }
+ ]
+}

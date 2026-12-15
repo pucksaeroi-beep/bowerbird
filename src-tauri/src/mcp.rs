@@ -1,0 +1,232 @@
+//! MCP server (Streamable HTTP, JSON responses) on 127.0.0.1 so Claude Code can make animations.
+//!   claude mcp add --transport http bowerbird http://127.0.0.1:7436/mcp
+//! The expensive model only says what it wants; Haiku writes the script, so a whole video costs ~฿0.1.
+
+use crate::{ai, validate, Core};
+use anyhow::{anyhow, Result};
+use axum::{extract::State, http::StatusCode, response::IntoResponse, routing::post, Json, Router};
+use base64::Engine;
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+pub const DEFAULT_PORT: u16 = 7436;
+
+pub fn port() -> u16 {
+    std::env::var("BOWERBIRD_MCP_PORT").ok().and_then(|v| v.parse().ok()).unwrap_or(DEFAULT_PORT)
+}
+
+pub fn url() -> String {
+    format!("http://127.0.0.1:{}/mcp", port())
+}
+
+pub async fn serve(core: Arc<Core>) {
+    let app = Router::new().route("/mcp", post(handle).get(|| async { StatusCode::METHOD_NOT_ALLOWED })).with_state(core);
+    match tokio::net::TcpListener::bind(("127.0.0.1", port())).await {
+        Ok(l) => {
+            let _ = axum::serve(l, app).await;
+        }
+        Err(e) => eprintln!("bowerbird: MCP port {} busy: {e}", port()),
+    }
+}
+
+async fn handle(State(core): State<Arc<Core>>, Json(req): Json<Value>) -> impl IntoResponse {
+    if let Some(batch) = req.as_array() {
+        let mut out = vec![];
+        for r in batch {
+            if let Some(v) = dispatch(&core, r).await {
+                out.push(v);
+            }
+        }
+        return (StatusCode::OK, Json(Value::Array(out))).into_response();
+    }
+    match dispatch(&core, &req).await {
+        Some(v) => (StatusCode::OK, Json(v)).into_response(),
+        None => StatusCode::ACCEPTED.into_response(),
+    }
+}
+
+async fn dispatch(core: &Arc<Core>, req: &Value) -> Option<Value> {
+    let id = req.get("id").cloned()?;
+    let method = req.get("method").and_then(Value::as_str).unwrap_or("");
+    let result = match method {
+        "initialize" => Ok(json!({
+            "protocolVersion": req.pointer("/params/protocolVersion").and_then(Value::as_str).unwrap_or("2025-06-18"),
+            "capabilities": { "tools": { "listChanged": false } },
+            "serverInfo": { "name": "bowerbird", "version": env!("CARGO_PKG_VERSION") },
+            "instructions": INSTRUCTIONS,
+        })),
+        "ping" => Ok(json!({})),
+        "tools/list" => Ok(json!({ "tools": tools() })),
+        "tools/call" => {
+            let name = req.pointer("/params/name").and_then(Value::as_str).unwrap_or("");
+            let args = req.pointer("/params/arguments").cloned().unwrap_or(json!({}));
+            Ok(match call(core, name, &args).await {
+                Ok(content) => json!({ "content": content }),
+                Err(e) => json!({ "content": [text(format!("Error: {e}"))], "isError": true }),
+            })
+        }
+        _ => Err(json!({ "code": -32601, "message": format!("method not found: {method}") })),
+    };
+    Some(match result {
+        Ok(r) => json!({ "jsonrpc": "2.0", "id": id, "result": r }),
+        Err(e) => json!({ "jsonrpc": "2.0", "id": id, "error": e }),
+    })
+}
+
+const INSTRUCTIONS: &str = "Bowerbird makes animated explainer videos (diagrams, flows, steps, charts, code, cartoon characters) \
+for videos and web pages. Cheapest way: create_animation with a plain description — a small model (Haiku) writes the script for \
+about $0.003. Check it with preview (a contact sheet image), refine with edit_animation, then export to mp4 / gif / html. \
+To write or fix a script yourself, read guide and use set_script.";
+
+fn tool(name: &str, desc: &str, props: Value, required: &[&str]) -> Value {
+    json!({ "name": name, "description": desc, "inputSchema": { "type": "object", "properties": props, "required": required } })
+}
+
+fn tools() -> Vec<Value> {
+    let preview = json!({ "type": "boolean", "description": "Also return a contact sheet image of the result (renders 4 frames, a few seconds)" });
+    vec![
+        tool(
+            "create_animation",
+            "Describe what to explain; Haiku writes the animation script and Bowerbird saves it as a new project. Returns the project id and an outline.",
+            json!({
+                "prompt": { "type": "string", "description": "What to explain and how, in any language (the video uses the same language)" },
+                "aspect": { "type": "string", "enum": ["16:9", "9:16", "1:1"] },
+                "theme": { "type": "string", "enum": ["light", "dark", "paper", "blueprint", "candy"] },
+                "seconds": { "type": "integer", "description": "Rough total length" },
+                "model": { "type": "string", "description": "Override the script writer (default claude-haiku-5-5)" },
+                "preview": preview,
+            }),
+            &["prompt"],
+        ),
+        tool(
+            "edit_animation",
+            "Change an existing animation with an instruction (\"make scene 2 show a packet going to the database\", \"use dark theme\"). Haiku rewrites the script; the old version stays in the history.",
+            json!({ "id": { "type": "string" }, "instruction": { "type": "string" }, "preview": preview }),
+            &["id", "instruction"],
+        ),
+        tool("preview", "Contact sheet image of an animation: frames spread over the whole movie.", json!({ "id": { "type": "string" }, "frames": { "type": "integer", "description": "2–8, default 4" } }), &["id"]),
+        tool(
+            "export",
+            "Render to a file in ~/Movies/Bowerbird and return its path. mp4/webm/gif need Node.js; html is a self-contained page (embed it with an iframe); png is one frame.",
+            json!({ "id": { "type": "string" }, "format": { "type": "string", "enum": ["mp4", "gif", "webm", "html", "png"] }, "frame": { "type": "integer", "description": "png only: frame number (30 per second)" } }),
+            &["id", "format"],
+        ),
+        tool("list_animations", "List saved animations (id, title, aspect, versions, cost so far).", json!({}), &[]),
+        tool("get_script", "The current JSON script of an animation.", json!({ "id": { "type": "string" } }), &["id"]),
+        tool("guide", "The script format (every element type, characters, icons and layout rules), for writing scripts with set_script.", json!({}), &[]),
+        tool(
+            "set_script",
+            "Save a script you wrote (format: see guide). Checked first; errors are returned so you can fix them. Without id it creates a new animation.",
+            json!({ "script": { "type": ["object", "string"] }, "id": { "type": "string" }, "preview": preview }),
+            &["script"],
+        ),
+    ]
+}
+
+fn text(s: impl Into<String>) -> Value {
+    json!({ "type": "text", "text": s.into() })
+}
+
+fn string<'a>(a: &'a Value, k: &str) -> Result<&'a str> {
+    a.get(k).and_then(Value::as_str).filter(|s| !s.trim().is_empty()).ok_or_else(|| anyhow!("missing text: {k}"))
+}
+
+fn summary(p: &crate::store::Project) -> String {
+    let v = &p.versions[p.current];
+    let mut s = format!(
+        "Animation \"{}\" (id {}), version {} of {}.\n{}",
+        p.title,
+        p.id,
+        p.current + 1,
+        p.versions.len(),
+        validate::outline(&v.script).join("\n")
+    );
+    if v.cost_usd > 0.0 {
+        s += &format!("\nWritten by {} in {:.1}s for ${:.4} ({} repair rounds).", v.model, v.ms as f64 / 1000.0, v.cost_usd, v.repairs);
+    }
+    if !v.warnings.is_empty() {
+        s += &format!("\nWarnings:\n- {}", v.warnings.join("\n- "));
+    }
+    s
+}
+
+async fn sheet(core: &Arc<Core>, id: &str, frames: u32) -> Result<Value> {
+    let p = core.store.get(id)?;
+    let script = p.script().cloned().ok_or_else(|| anyhow!("no script yet"))?;
+    let png = core.renderer().sheet(&script, frames.clamp(2, 8), 0.3).await?;
+    Ok(json!({ "type": "image", "mimeType": "image/png", "data": base64::engine::general_purpose::STANDARD.encode(png) }))
+}
+
+async fn with_preview(core: &Arc<Core>, a: &Value, p: &crate::store::Project) -> Vec<Value> {
+    let mut out = vec![text(summary(p))];
+    if a.get("preview").and_then(Value::as_bool) == Some(true) {
+        match sheet(core, &p.id, 4).await {
+            Ok(img) => out.push(img),
+            Err(e) => out.push(text(format!("(preview failed: {e})"))),
+        }
+    }
+    out
+}
+
+async fn call(core: &Arc<Core>, name: &str, a: &Value) -> Result<Vec<Value>> {
+    match name {
+        "create_animation" => {
+            let opts = ai::Opts {
+                aspect: a.get("aspect").and_then(Value::as_str).map(String::from),
+                theme: a.get("theme").and_then(Value::as_str).map(String::from),
+                seconds: a.get("seconds").and_then(Value::as_u64).map(|v| v as u32),
+                model: a.get("model").and_then(Value::as_str).map(String::from),
+            };
+            let p = core.generate(None, string(a, "prompt")?, &opts, "mcp").await?;
+            Ok(with_preview(core, a, &p).await)
+        }
+        "edit_animation" => {
+            let p = core.generate(Some(string(a, "id")?), string(a, "instruction")?, &ai::Opts::default(), "mcp").await?;
+            Ok(with_preview(core, a, &p).await)
+        }
+        "preview" => {
+            let n = a.get("frames").and_then(Value::as_u64).unwrap_or(4) as u32;
+            Ok(vec![sheet(core, string(a, "id")?, n).await?])
+        }
+        "export" => {
+            let fmt = string(a, "format")?;
+            let frame = a.get("frame").and_then(Value::as_u64).map(|v| v as u32);
+            let path = core.export(string(a, "id")?, fmt, frame).await?;
+            let mut out = vec![text(format!("Saved {}", path.display()))];
+            if fmt == "png" {
+                if let Ok(b) = std::fs::read(&path) {
+                    out.push(json!({ "type": "image", "mimeType": "image/png", "data": base64::engine::general_purpose::STANDARD.encode(b) }));
+                }
+            }
+            Ok(out)
+        }
+        "list_animations" => {
+            let list = core.store.list();
+            if list.is_empty() {
+                return Ok(vec![text("No animations yet.")]);
+            }
+            Ok(vec![text(
+                list.iter()
+                    .map(|s| format!("{} — {} ({}, {} versions, ${:.4})", s.id, s.title, s.aspect, s.versions, s.cost_usd))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            )])
+        }
+        "get_script" => {
+            let p = core.store.get(string(a, "id")?)?;
+            Ok(vec![text(serde_json::to_string_pretty(p.script().unwrap_or(&Value::Null))?)])
+        }
+        "guide" => Ok(vec![text(ai::SPEC)]),
+        "set_script" => {
+            let script = match a.get("script") {
+                Some(Value::String(s)) => validate::extract(s).map_err(|e| anyhow!(e))?,
+                Some(v @ Value::Object(_)) => v.clone(),
+                _ => return Err(anyhow!("script must be a JSON object")),
+            };
+            let id = a.get("id").and_then(Value::as_str).filter(|s| !s.is_empty());
+            let (p, _) = core.set_script(id, script, "mcp", "set_script (MCP)")?;
+            Ok(with_preview(core, a, &p).await)
+        }
+        _ => Err(anyhow!("unknown tool {name}")),
+    }
+}

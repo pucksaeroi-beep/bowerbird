@@ -1,0 +1,181 @@
+{
+ "title": "OAuth login ด้วย Google",
+ "aspect": "16:9",
+ "theme": "light",
+ "accent": "blue",
+ "scenes": [
+  {
+   "duration": 7,
+   "elements": [
+    {
+     "type": "title",
+     "text": "**OAuth** ล็อกอินด้วย Google",
+     "sub": "ทำงานยังไง?",
+     "kicker": "30 วินาที"
+    },
+    {
+     "type": "character",
+     "who": "pip",
+     "mood": "excited",
+     "pose": "wave",
+     "x": 86,
+     "y": 72,
+     "say": "ไปดูกัน!",
+     "at": 1.5
+    }
+   ],
+   "caption": "ให้แอปเข้าถึงบัญชี Google ได้ โดยไม่ต้องรู้รหัสผ่าน"
+  },
+  {
+   "title": "1. ผู้ใช้กดล็อกอิน",
+   "duration": 8,
+   "elements": [
+    {
+     "id": "user",
+     "type": "node",
+     "label": "ผู้ใช้",
+     "icon": "user",
+     "x": 18,
+     "y": 50
+    },
+    {
+     "id": "app",
+     "type": "node",
+     "label": "แอป",
+     "icon": "smartphone",
+     "x": 50,
+     "y": 50,
+     "color": "teal"
+    },
+    {
+     "id": "google",
+     "type": "node",
+     "label": "Google",
+     "icon": "shield-check",
+     "x": 82,
+     "y": 50,
+     "color": "blue"
+    },
+    {
+     "type": "arrow",
+     "from": "user",
+     "to": "app",
+     "label": "กดปุ่ม Google",
+     "at": 1.5
+    },
+    {
+     "type": "arrow",
+     "from": "app",
+     "to": "google",
+     "label": "ส่งไปหน้า Google",
+     "style": "dashed",
+     "at": 3.5
+    }
+   ],
+   "caption": "แอปพาผู้ใช้ไปหน้าล็อกอินของ Google"
+  },
+  {
+   "title": "2. Google ส่งรหัสกลับ",
+   "duration": 8,
+   "captions": [
+    {
+     "at": 0,
+     "text": "Google ยืนยันตัวตนแล้วส่งรหัสชั่วคราวกลับมา"
+    },
+    {
+     "at": 3.5,
+     "text": "แอปส่งรหัสนั้นไปแลกเป็น token"
+    },
+    {
+     "at": 6,
+     "text": "ได้ token แล้วใช้ข้อมูลตามสิทธิ์ที่อนุญาต"
+    }
+   ],
+   "elements": [
+    {
+     "id": "user",
+     "type": "node",
+     "label": "ผู้ใช้",
+     "icon": "user",
+     "x": 18,
+     "y": 50
+    },
+    {
+     "id": "app",
+     "type": "node",
+     "label": "แอป",
+     "icon": "smartphone",
+     "x": 50,
+     "y": 50,
+     "color": "teal"
+    },
+    {
+     "id": "google",
+     "type": "node",
+     "label": "Google",
+     "icon": "shield-check",
+     "x": 82,
+     "y": 50,
+     "color": "blue"
+    },
+    {
+     "type": "packet",
+     "from": "google",
+     "to": "app",
+     "emoji": "🔑",
+     "label": "รหัสชั่วคราว",
+     "at": 1
+    },
+    {
+     "type": "packet",
+     "from": "app",
+     "to": "google",
+     "emoji": "🔑",
+     "label": "แลกเป็น token",
+     "at": 4
+    },
+    {
+     "type": "packet",
+     "from": "google",
+     "to": "app",
+     "emoji": "🎟️",
+     "label": "token",
+     "at": 6.5
+    }
+   ]
+  },
+  {
+   "title": "สรุป",
+   "duration": 7,
+   "elements": [
+    {
+     "type": "steps",
+     "items": [
+      {
+       "title": "กดล็อกอิน",
+       "text": "ผู้ใช้เลือก Google",
+       "icon": "user"
+      },
+      {
+       "title": "ยืนยันตัวตน",
+       "text": "ล็อกอินที่ Google",
+       "icon": "lock"
+      },
+      {
+       "title": "รับรหัส",
+       "text": "Google ส่งรหัสกลับ",
+       "icon": "key"
+      },
+      {
+       "title": "ได้ token",
+       "text": "แอปเข้าใช้ข้อมูลได้",
+       "icon": "circle-check"
+      }
+     ],
+     "interval": 1.2
+    }
+   ],
+   "caption": "แอปไม่เคยเห็นรหัสผ่าน ได้แค่ token ที่มีสิทธิ์จำกัด"
+  }
+ ]
+}

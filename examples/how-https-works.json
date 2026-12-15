@@ -1,0 +1,55 @@
+{
+  "title": "HTTPS ทำงานยังไง",
+  "aspect": "16:9",
+  "theme": "light",
+  "accent": "blue",
+  "scenes": [
+    {
+      "elements": [
+        { "type": "title", "text": "HTTPS ทำงาน**ยังไง?**", "sub": "เข้าใจใน 30 วินาที", "kicker": "Explainer" },
+        { "type": "character", "who": "pip", "mood": "excited", "x": 84, "y": 74, "pose": "wave", "say": "ไปดูกันเลย!", "at": 1 }
+      ],
+      "caption": "ทุกครั้งที่เห็นรูป 🔒 ในเบราว์เซอร์ แปลว่ากำลังใช้ HTTPS"
+    },
+    {
+      "title": "1. ทักทายกันก่อน (TLS handshake)",
+      "elements": [
+        { "id": "you", "type": "node", "label": "เบราว์เซอร์", "icon": "laptop", "x": 18, "y": 52, "color": "blue" },
+        { "id": "srv", "type": "node", "label": "เว็บเซิร์ฟเวอร์", "sub": "bank.com", "icon": "server", "x": 82, "y": 52, "color": "green" },
+        { "type": "arrow", "from": "you", "to": "srv", "label": "สวัสดี ขอใบรับรองหน่อย", "at": 1.2 },
+        { "type": "arrow", "from": "srv", "to": "you", "label": "นี่ใบรับรอง 📜", "at": 2.6 },
+        { "type": "packet", "from": "srv", "to": "you", "emoji": "📜", "label": "certificate", "at": 2.8 },
+        { "type": "callout", "text": "เบราว์เซอร์ตรวจว่าใบรับรอง**ของจริง**", "target": "you", "at": 4.6 }
+      ],
+      "caption": "เบราว์เซอร์ขอใบรับรอง แล้วตรวจว่าเป็นเว็บตัวจริง"
+    },
+    {
+      "title": "2. ตกลงกุญแจลับร่วมกัน",
+      "elements": [
+        { "type": "steps", "items": [
+          { "title": "สุ่มกุญแจ", "text": "เบราว์เซอร์สุ่มกุญแจใหม่", "icon": "key" },
+          { "title": "ล็อกส่งไป", "text": "เข้ารหัสด้วย public key", "icon": "lock" },
+          { "title": "ปลดล็อก", "text": "เซิร์ฟเวอร์ใช้ private key", "icon": "lock-open" },
+          { "title": "ใช้ร่วมกัน", "text": "ทั้งคู่มีกุญแจเดียวกัน", "icon": "handshake" }
+        ], "interval": 1 }
+      ],
+      "caption": "ได้กุญแจลับที่รู้กันแค่สองฝั่ง"
+    },
+    {
+      "title": "3. ส่งข้อมูลแบบเข้ารหัส",
+      "elements": [
+        { "type": "code", "title": "request.http", "code": "POST /transfer HTTP/1.1\nHost: bank.com\n\n{ \"to\": \"แม่\", \"amount\": 500 }", "highlight": [4] },
+        { "type": "character", "who": "bolt", "mood": "thinking", "x": 88, "y": 70, "say": "ดักได้แต่ตัวอักษรมั่ว ๆ", "at": 2.5, "scale": 0.8 }
+      ],
+      "caption": "คนกลางที่ดักดูจะเห็นแต่ข้อมูลที่อ่านไม่ออก"
+    },
+    {
+      "title": "ทำไมต้องสนใจ",
+      "elements": [
+        { "type": "bar", "data": [ { "label": "2015", "value": 40 }, { "label": "2018", "value": 70 }, { "label": "2021", "value": 90 }, { "label": "2024", "value": 95 } ], "unit": "%", "title": "เว็บที่ใช้ HTTPS" },
+        { "type": "counter", "to": 95, "suffix": "%", "label": "ของหน้าเว็บที่โหลดใน Chrome", "x": 84, "y": 40, "at": 2 }
+      ],
+      "caption": "วันนี้เกือบทุกเว็บใช้ HTTPS แล้ว"
+    }
+  ]
+}

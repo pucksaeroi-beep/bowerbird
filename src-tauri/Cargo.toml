@@ -1,0 +1,38 @@
+[package]
+name = "bowerbird"
+version = "0.1.0"
+description = "Cheap models draw animated explainers"
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "bowerbird_lib"
+path = "src/lib.rs"
+
+[[bin]]
+name = "bowerbird"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["macos-private-api"] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "time", "sync", "fs", "io-util", "net"] }
+axum = { version = "0.7", default-features = false, features = ["http1", "json", "tokio"] }
+anyhow = "1"
+dirs = "5"
+base64 = "0.22"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "abort"
+
+[profile.dev]
+debug = 0

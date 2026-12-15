@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Bowerbird",
+  "version": "0.1.0",
+  "identifier": "local.bowerbird.desktop",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5186",
+    "beforeDevCommand": "npx vite --port 5186 --strictPort",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Bowerbird",
+        "width": 1380,
+        "height": 880,
+        "minWidth": 980,
+        "minHeight": 640,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "transparent": true,
+        "trafficLightPosition": { "x": 16, "y": 20 },
+        "windowEffects": { "effects": ["sidebar"], "state": "followsWindowActiveState" }
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob: asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "icon": ["../build/icon.png", "../build/icon.icns"],
+    "category": "Video",
+    "copyright": "MIT",
+    "resources": {
+      "../dist-remotion/": "dist-remotion/",
+      "../dist-player/": "dist-player/",
+      "../renderer/render.mjs": "renderer/render.mjs"
+    },
+    "macOS": { "minimumSystemVersion": "11.0", "signingIdentity": null }
+  }
+}

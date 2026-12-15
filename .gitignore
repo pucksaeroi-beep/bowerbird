@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-player/
+dist-remotion/
+.DS_Store
+*.log
+src-tauri/target/
+src-tauri/gen/
+# rendered output
+*.mp4
+*.webm
+out/
