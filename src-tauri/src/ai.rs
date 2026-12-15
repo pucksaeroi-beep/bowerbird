@@ -11,6 +11,7 @@ use std::time::Instant;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
+pub const DIAGRAM_SPEC: &str = include_str!("../../prompt/diagram.md");
 pub const SPEC: &str = include_str!("../../prompt/spec.md");
 
 #[derive(Default, Clone, serde::Deserialize)]
@@ -20,6 +21,23 @@ pub struct Opts {
     pub theme: Option<String>,
     pub seconds: Option<u32>,
     pub model: Option<String>,
+    /// "diagram" (architecture / flow / sequence / erd / code) or "movie" (cartoon explainer)
+    pub mode: Option<String>,
+}
+
+/// The system prompt for diagram scripts: the guide plus the asset catalog.
+pub fn diagram_system() -> &'static str {
+    static S: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    S.get_or_init(|| {
+        format!(
+            "You write Bowerbird diagram scripts: JSON that Bowerbird lays out and animates. Reply with the JSON script only.\n\n{DIAGRAM_SPEC}\n\n## Asset catalog (node \"asset\")\n{}",
+            crate::diagram::catalog_text()
+        )
+    })
+}
+
+fn is_diagram(v: &Value) -> bool {
+    v.get("scenes").and_then(Value::as_array).is_some_and(|a| a.iter().any(|s| s.get("diagram").is_some()))
 }
 
 #[derive(Debug, Default, serde::Serialize)]
@@ -118,8 +136,14 @@ pub async fn write_script(s: &Settings, prompt: &str, o: &Opts, current: Option<
     let (via, cred) = route(s)?;
     let model = o.model.clone().filter(|m| !m.is_empty()).unwrap_or_else(|| s.model.clone());
     let effort = if s.effort.is_empty() { "low".to_string() } else { s.effort.clone() };
+    let diagram = match current {
+        Some(c) => is_diagram(c),
+        None => o.mode.as_deref() != Some("movie"),
+    };
+    let system: &str = if diagram { diagram_system() } else { SPEC };
     let first = match current {
         Some(c) => edit_brief(c, prompt),
+        None if diagram => brief(prompt, o).replace("Make a Bowerbird script", "Make a Bowerbird diagram script (one or more diagram scenes with steps)"),
         None => brief(prompt, o),
     };
     let started = Instant::now();
@@ -127,7 +151,7 @@ pub async fn write_script(s: &Settings, prompt: &str, o: &Opts, current: Option<
     let mut msgs: Vec<Value> = vec![json!({"role": "user", "content": first})];
     progress(if current.is_some() { "กำลังแก้บท…" } else { "กำลังเขียนบท…" });
     for attempt in 0..3 {
-        let reply = if via == "api" { call_api(&cred, &model, &effort, &msgs).await? } else { call_cli(&cred, &model, &effort, &msgs).await? };
+        let reply = if via == "api" { call_api(&cred, &model, &effort, system, &msgs).await? } else { call_cli(&cred, &model, &effort, system, &msgs).await? };
         g.cost_usd += reply.cost;
         g.input_tokens += reply.input;
         g.output_tokens += reply.output;
@@ -161,11 +185,11 @@ pub async fn write_script(s: &Settings, prompt: &str, o: &Opts, current: Option<
     unreachable!()
 }
 
-async fn call_api(key: &str, model: &str, effort: &str, msgs: &[Value]) -> Result<Reply> {
+async fn call_api(key: &str, model: &str, effort: &str, system: &str, msgs: &[Value]) -> Result<Reply> {
     let body = json!({
         "model": model,
         "max_tokens": 16000,
-        "system": [{"type": "text", "text": SPEC, "cache_control": {"type": "ephemeral"}}],
+        "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
         "messages": msgs,
         "output_config": {"effort": effort},
     });
@@ -208,7 +232,7 @@ async fn call_api(key: &str, model: &str, effort: &str, msgs: &[Value]) -> Resul
     Ok(Reply { text, cost, input: g("input_tokens") + g("cache_creation_input_tokens") + g("cache_read_input_tokens"), output: g("output_tokens") })
 }
 
-async fn call_cli(claude: &str, model: &str, effort: &str, msgs: &[Value]) -> Result<Reply> {
+async fn call_cli(claude: &str, model: &str, effort: &str, system: &str, msgs: &[Value]) -> Result<Reply> {
     // claude -p takes one prompt: replay the conversation as text
     let mut prompt = String::new();
     for (i, m) in msgs.iter().enumerate() {
@@ -221,8 +245,8 @@ async fn call_cli(claude: &str, model: &str, effort: &str, msgs: &[Value]) -> Re
             prompt += &format!("\n\n{c}");
         }
     }
-    let spec = std::env::temp_dir().join("bowerbird-spec.md");
-    std::fs::write(&spec, SPEC)?;
+    let spec = std::env::temp_dir().join(if std::ptr::eq(system, SPEC) { "bowerbird-spec.md" } else { "bowerbird-diagram-spec.md" });
+    std::fs::write(&spec, system)?;
     let mut child = Command::new(claude)
         .args(["-p", "--model", model, "--effort", effort, "--system-prompt-file"])
         .arg(&spec)
@@ -259,7 +283,7 @@ mod tests {
 
     #[test]
     fn brief_mentions_choices() {
-        let b = brief("อธิบาย DNS", &Opts { aspect: Some("9:16".into()), theme: None, seconds: Some(30), model: None });
+        let b = brief("อธิบาย DNS", &Opts { aspect: Some("9:16".into()), theme: None, seconds: Some(30), model: None, mode: None });
         assert!(b.contains("9:16") && b.contains("30 seconds") && b.contains("อธิบาย DNS"));
     }
 

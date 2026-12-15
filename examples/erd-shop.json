@@ -1,0 +1,30 @@
+{
+  "title": "ฐานข้อมูลร้านค้าออนไลน์",
+  "theme": "paper",
+  "scenes": [
+    {
+      "title": "ERD ร้านค้าออนไลน์",
+      "diagram": {
+        "type": "erd",
+        "tables": [
+          { "id": "users", "columns": ["id uuid pk", "email text unique", "name text", "created_at timestamptz"] },
+          { "id": "orders", "columns": ["id uuid pk", "user_id uuid fk -> users.id", "status text", "total numeric"] },
+          { "id": "order_items", "columns": ["id bigint pk", "order_id uuid fk -> orders.id", "product_id uuid fk -> products.id", "qty int", "price numeric"] },
+          { "id": "products", "columns": ["id uuid pk", "name text", "price numeric", "stock int"] },
+          { "id": "payments", "columns": ["id uuid pk", "order_id uuid fk -> orders.id", "provider text", "paid_at timestamptz"] }
+        ],
+        "relations": [
+          "users ||--o{ orders : places",
+          "orders ||--|{ order_items : contains",
+          "products ||--o{ order_items : ''",
+          "orders ||--o| payments : paid by"
+        ]
+      },
+      "steps": [
+        { "say": "ลูกค้า 1 คน มีได้หลาย order", "show": ["users", "orders"], "focus": ["users", "orders"] },
+        { "say": "1 order มีสินค้าหลายรายการ ผ่านตาราง **order_items**", "show": ["order_items", "products"], "focus": ["orders", "order_items", "products"] },
+        { "say": "จ่ายเงินได้ไม่เกิน 1 ครั้งต่อ order", "show": ["payments"], "focus": ["orders", "payments"] }
+      ]
+    }
+  ]
+}

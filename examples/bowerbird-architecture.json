@@ -1,0 +1,131 @@
+{
+  "title": "Bowerbird ทำงานยังไง",
+  "theme": "light",
+  "aspect": "16:9",
+  "scenes": [
+    {
+      "title": "สถาปัตยกรรมของ **Bowerbird**",
+      "diagram": {
+        "type": "architecture",
+        "groups": [
+          {
+            "id": "app",
+            "label": "Bowerbird.app (Tauri)"
+          },
+          {
+            "id": "engine",
+            "label": "Engine (React + Remotion)",
+            "parent": "app"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "agent",
+            "label": "Claude Code",
+            "sub": "Haiku อ่าน repo",
+            "asset": "claude"
+          },
+          {
+            "id": "mcp",
+            "label": "MCP server",
+            "sub": "mcp.rs :7436",
+            "asset": "rust",
+            "group": "app"
+          },
+          {
+            "id": "store",
+            "label": "Projects",
+            "sub": "store.rs · JSON",
+            "asset": "files",
+            "group": "app"
+          },
+          {
+            "id": "layout",
+            "label": "Auto layout",
+            "sub": "ELK + normalize.ts",
+            "asset": "layers",
+            "group": "engine"
+          },
+          {
+            "id": "remotion",
+            "label": "Remotion",
+            "sub": "แอนิเมชันทุกเฟรม",
+            "asset": "react",
+            "group": "engine"
+          },
+          {
+            "id": "out",
+            "label": "ไฟล์ผลลัพธ์",
+            "sub": "MP4 · GIF · HTML · SVG",
+            "asset": "video"
+          }
+        ],
+        "edges": [
+          "agent -> mcp: create_diagram",
+          "mcp -> store: บันทึกเวอร์ชัน",
+          "store -> layout: บท JSON",
+          "layout -> remotion: ตำแหน่ง + เวลา",
+          "remotion -> out: render",
+          "mcp --> agent: ภาพพรีวิว"
+        ]
+      },
+      "steps": [
+        {
+          "say": "Haiku ใน Claude Code อ่านโค้ดแล้วส่ง **โครงไดอะแกรม** มาทาง MCP",
+          "show": [
+            "agent",
+            "mcp"
+          ],
+          "flow": [
+            "agent->mcp"
+          ]
+        },
+        {
+          "say": "แอปเก็บทุกเวอร์ชันไว้ในเครื่อง",
+          "show": [
+            "store"
+          ],
+          "flow": [
+            "mcp->store"
+          ],
+          "focus": [
+            "store"
+          ]
+        },
+        {
+          "say": "Engine จัดวางให้เอง ไม่ต้องบอกพิกัด",
+          "show": [
+            "engine"
+          ],
+          "flow": [
+            "store->layout",
+            "layout->remotion"
+          ],
+          "note": {
+            "on": "layout",
+            "text": "ELK จัดเลเยอร์ + เส้นหักมุม"
+          }
+        },
+        {
+          "say": "Remotion ทำแอนิเมชัน แล้วส่งออกได้ทุกแบบ",
+          "show": [
+            "out"
+          ],
+          "flow": [
+            "remotion->out"
+          ],
+          "focus": [
+            "remotion",
+            "out"
+          ]
+        },
+        {
+          "say": "และส่งภาพพรีวิวกลับให้ AI ตรวจงานตัวเอง",
+          "flow": [
+            "mcp->agent"
+          ]
+        }
+      ]
+    }
+  ]
+}

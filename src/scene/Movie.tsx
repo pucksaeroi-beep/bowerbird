@@ -19,16 +19,17 @@ import { Bar, Line, Pie } from './charts';
 import { Code, Terminal } from './code';
 import { Arrow, Packet } from './connectors';
 import { Character } from './character';
+import { DiagramEl } from '../diagram/DiagramEl';
 
 const RENDER: Record<string, React.FC<{ e: El; t: number }>> = {
   title: Title, text: Text, node: Node, icon: IconEl, emoji: Emoji, steps: Steps, timeline: Timeline, list: List,
   counter: Counter, progress: Progress, table: Table, callout: Callout, svg: Svg, bar: Bar, line: Line, pie: Pie,
-  code: Code, terminal: Terminal, arrow: Arrow, packet: Packet, character: Character,
+  code: Code, terminal: Terminal, arrow: Arrow, packet: Packet, character: Character, diagram: DiagramEl,
 };
 
 const LAYER: Record<string, number> = { arrow: 0, packet: 3, callout: 4, character: 2 };
 
-export type MovieProps = { script: unknown };
+export type MovieProps = { script: unknown; stops?: number[] };
 
 function useFonts() {
   const [handle] = useState(() => delayRender('Loading fonts'));

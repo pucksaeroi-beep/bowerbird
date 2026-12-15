@@ -35,15 +35,26 @@ async function main() {
 
   if (args.sheet) {
     // contact sheet: N frames spread over the movie, tiled 2 per row (needs ffmpeg)
-    const n = Number(args.sheet);
+    // "--sheet stops": the end of every step (diagrams), at most 8; "--sheet N": N frames spread evenly
+    const last = composition.durationInFrames - 1;
+    let frames;
+    if (args.sheet === 'stops') {
+      let st = (composition.props?.stops ?? []).map((f) => Math.min(last, f));
+      if (st.length > 8) st = Array.from({ length: 8 }, (_, i) => st[Math.round((i * (st.length - 1)) / 7)]);
+      frames = st.length ? st : [last];
+    } else {
+      const n = Number(args.sheet);
+      frames = Array.from({ length: n }, (_, k) => Math.round(((k + 0.85) / n) * last));
+    }
     const dir = fs.mkdtempSync(path.join(path.dirname(path.resolve(args.out)), '.sheet-'));
     const files = [];
-    for (let k = 0; k < n; k++) {
-      const frame = Math.round(((k + 0.85) / n) * (composition.durationInFrames - 1));
+    for (let k = 0; k < frames.length; k++) {
+      const frame = frames[k];
       const file = path.join(dir, `${k}.png`);
       await renderStill({ composition, serveUrl, inputProps, frame, output: file, scale: Number(args.scale ?? 0.5) });
       files.push(file);
     }
+    if (files.length === 1) { fs.copyFileSync(files[0], args.out); fs.rmSync(dir, { recursive: true, force: true }); say({ done: args.out, frames: composition.durationInFrames }); return; }
     if (files.length % 2) files.push(files[files.length - 1]);
     const { execFileSync } = await import('node:child_process');
     const inputs = files.flatMap((f) => ['-i', f]);
@@ -71,7 +82,11 @@ async function main() {
     return;
   }
   if (format === 'png' || format === 'jpg' || format === 'jpeg') {
-    const frame = Math.min(Number(args.frame ?? 0), composition.durationInFrames - 1);
+    // a diagram's picture is its finished state: the last step's end
+    const stops = composition.props?.stops ?? [];
+    const isDiagram = Array.isArray(script.scenes) && script.scenes.some((s) => s && s.diagram);
+    const def = isDiagram && stops.length ? composition.durationInFrames - 1 : 0;
+    const frame = Math.min(Number(args.frame ?? def), composition.durationInFrames - 1);
     await renderStill({ composition, serveUrl, inputProps, frame, output: args.out, scale, imageFormat: format === 'png' ? 'png' : 'jpeg' });
     say({ done: args.out });
     return;

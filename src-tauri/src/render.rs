@@ -120,7 +120,30 @@ impl Renderer {
         Ok(out.to_path_buf())
     }
 
+    /// Standalone SVG files of the diagram scenes (final picture). Needs only Node.
+    pub async fn svg(&self, script: &Value, out: &Path) -> Result<PathBuf> {
+        let node = find_node().ok_or_else(|| anyhow!("ต้องมี Node.js ก่อนจึงจะทำ SVG ได้ (brew install node)"))?;
+        let js = self.assets.join("dist-svg/svg.mjs");
+        if !js.exists() {
+            return Err(anyhow!("dist-svg/svg.mjs missing (npm run build)"));
+        }
+        let tmp = std::env::temp_dir().join(format!("bowerbird-script-{}.json", crate::store::now()));
+        std::fs::write(&tmp, serde_json::to_vec(script)?)?;
+        let o = Command::new(&node).arg(&js).arg("--script").arg(&tmp).arg("--out").arg(out).output().await.context("node")?;
+        let _ = std::fs::remove_file(&tmp);
+        let line = String::from_utf8_lossy(&o.stdout).lines().last().unwrap_or("").to_string();
+        let v: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
+        if let Some(e) = v.get("error").and_then(Value::as_str) {
+            return Err(anyhow!("SVG ไม่สำเร็จ: {e}"));
+        }
+        if !o.status.success() {
+            return Err(anyhow!("SVG ไม่สำเร็จ: {}", String::from_utf8_lossy(&o.stderr).lines().next().unwrap_or("")));
+        }
+        Ok(out.to_path_buf())
+    }
+
     /// A contact sheet (PNG bytes) of `n` frames across the movie, small, for an AI to look at.
+    /// n = 0: the end of every diagram step instead.
     pub async fn sheet(&self, script: &Value, n: u32, scale: f64) -> Result<Vec<u8>> {
         let (node, js) = self.ensure(&|_, _| {}).await?;
         let stamp = crate::store::now();
@@ -132,7 +155,7 @@ impl Renderer {
             .arg("--bundle").arg(self.assets.join("dist-remotion"))
             .arg("--script").arg(&tmp)
             .arg("--out").arg(&png)
-            .arg("--sheet").arg(n.to_string())
+            .arg("--sheet").arg(if n == 0 { "stops".to_string() } else { n.to_string() })
             .arg("--scale").arg(scale.to_string());
         let res = self.run(cmd, &node, &|_, _| {}).await;
         let _ = std::fs::remove_file(&tmp);
@@ -183,7 +206,7 @@ impl Renderer {
     }
 
     /// A single HTML file that plays the movie: player, fonts and script inlined. Works offline and in an iframe.
-    pub fn html(&self, script: &Value, title: &str) -> Result<String> {
+    pub fn html(&self, script: &Value, title: &str, steps: bool) -> Result<String> {
         let js = std::fs::read_to_string(self.assets.join("dist-player/player.js")).context("dist-player/player.js missing (npm run build)")?;
         let css = std::fs::read_to_string(self.assets.join("dist-player/bowerbird.css")).unwrap_or_default();
         let (w, h) = match script.get("aspect").and_then(Value::as_str).unwrap_or("16:9") {
@@ -205,20 +228,22 @@ impl Renderer {
 <style>{css}
 html,body{{margin:0;height:100%;background:#0f1013}}
 body{{display:flex;align-items:center;justify-content:center}}
-#bowerbird{{width:min(100vw, calc(100vh * {w} / {h}));}}
+#bowerbird{{width:min(100vw, calc((100vh - {bar}px) * {w} / {h}));}}
 </style>
 </head>
 <body>
 <div id="bowerbird"></div>
 <script>{js}</script>
 <script>
-// Bowerbird.mount(element, script, {{ autoplay, loop, controls }})
-Bowerbird.mount(document.getElementById("bowerbird"), {data}, {{ autoplay: true, loop: true, controls: true }});
+// Bowerbird.mount(element, script, {{ mode: "auto" | "steps", autoplay, loop, controls }})
+Bowerbird.mount(document.getElementById("bowerbird"), {data}, {{ mode: "{mode}", autoplay: true, loop: true, controls: true }});
 </script>
 </body>
 </html>
 "#,
             js = js.replace("</script", "<\\/script"),
+            mode = if steps { "steps" } else { "auto" },
+            bar = if steps { 72 } else { 0 },
         ))
     }
 }
@@ -229,7 +254,8 @@ fn path_with(node: &Path) -> String {
 
 /// A safe file name from a title.
 pub fn file_name(title: &str) -> String {
-    let t: String = title.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' { c } else { ' ' }).collect();
+    // Thai vowel and tone marks are not "alphanumeric" but belong to the word
+    let t: String = title.chars().map(|c| if c.is_alphanumeric() || ('\u{0E00}'..='\u{0E7F}').contains(&c) || c == ' ' || c == '-' { c } else { ' ' }).collect();
     let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
     let t: String = t.chars().take(60).collect();
     if t.is_empty() { "bowerbird".into() } else { t }
@@ -243,6 +269,7 @@ mod tests {
     fn file_names_are_safe() {
         assert_eq!(file_name("HTTPS ทำงาน/ยังไง?"), "HTTPS ทำงาน ยังไง");
         assert_eq!(file_name("../../"), "bowerbird");
+        assert_eq!(file_name("ทำงานอย่างไร"), "ทำงานอย่างไร");
     }
 
     #[test]
@@ -251,10 +278,10 @@ mod tests {
         std::fs::create_dir_all(dir.join("dist-player")).unwrap();
         std::fs::write(dir.join("dist-player/player.js"), "window.Bowerbird={mount(){}}").unwrap();
         let r = Renderer { assets: dir.clone(), data: dir.clone() };
-        let html = r.html(&serde_json::json!({"aspect": "9:16", "scenes": [{"elements": [{"type": "text", "text": "</script><b>"}]}]}), "a<b").unwrap();
+        let html = r.html(&serde_json::json!({"aspect": "9:16", "scenes": [{"elements": [{"type": "text", "text": "</script><b>"}]}]}), "a<b", false).unwrap();
         assert!(!html.contains("</script><b>"));
         assert!(html.contains("a&lt;b"));
-        assert!(html.contains("calc(100vh * 9 / 16)"));
+        assert!(html.contains("calc((100vh - 0px) * 9 / 16)"));
         std::fs::remove_dir_all(dir).ok();
     }
 }

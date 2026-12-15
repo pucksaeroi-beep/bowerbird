@@ -1,6 +1,10 @@
 // Turns a loose movie script (what a model writes) into a fully laid-out, timed movie.
 // Never throws: unknown things are dropped and reported in `warnings`.
 import { THEMES, color, PALETTE, PALETTE_ORDER, type Theme } from './theme';
+import { graphemes } from './graphemes';
+import { diagramScene } from '../diagram/scene';
+
+export { graphemes };
 
 export type El = {
   i: number;
@@ -35,6 +39,7 @@ export type NScene = {
   transition: string;
   camera: Cam[];
   bg: string | null;
+  stops: number[]; // frames from scene start where a step ends (the step player pauses there)
 };
 
 export type NMovie = {
@@ -49,6 +54,7 @@ export type NMovie = {
   total: number;
   progressBar: boolean;
   warnings: string[];
+  stops: number[]; // frames from movie start
 };
 
 export const ASPECTS: Record<string, [number, number]> = {
@@ -84,15 +90,6 @@ const CONNECTOR = new Set(['arrow', 'packet']);
 const num = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && isFinite(+v) ? +v : d);
 const str = (v: unknown, d = '') => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : d);
 const arr = (v: unknown): any[] => (Array.isArray(v) ? v : v == null ? [] : [v]);
-
-export function graphemes(s: string): string[] {
-  try {
-    const seg = new (Intl as any).Segmenter('th', { granularity: 'grapheme' });
-    return Array.from(seg.segment(s), (x: any) => x.segment as string);
-  } catch {
-    return Array.from(s);
-  }
-}
 
 export function normType(t: unknown): string {
   const k = str(t).trim().toLowerCase().replace(/\s+/g, '-');
@@ -143,6 +140,7 @@ export function normalize(input: unknown, opts: { fps?: number } = {}): NMovie {
   });
 
   function normScene(sIn: any, si: number): NScene {
+    if (sIn.diagram) return diagramNScene(sIn, si);
     const title = str(sIn.title);
     const sub = str(sIn.subtitle ?? sIn.sub);
     const capIn = sIn.captions ?? sIn.caption ?? sIn.narration ?? sIn.subtitle_text;
@@ -320,6 +318,33 @@ export function normalize(input: unknown, opts: { fps?: number } = {}): NMovie {
       transition: str(sIn.transition, si === 0 ? 'none' : 'fade').toLowerCase(),
       camera,
       bg: sIn.background ? color(sIn.background, '') || null : null,
+      stops: [dur],
+    };
+  }
+
+  function diagramNScene(sIn: any, si: number): NScene {
+    const title = str(sIn.title);
+    const sub = str(sIn.subtitle ?? sIn.sub);
+    const ds = diagramScene(sIn, fps);
+    for (const w of ds.model.warnings) warnings.push(`scene ${si + 1}: ${w}`);
+    const top = title ? H * (W > H ? (sub ? 0.2 : 0.165) : 0.14) : H * 0.05;
+    const bottom = ds.captions.length ? H * (W > H ? 0.855 : 0.87) : H * 0.96;
+    const box = { x: W * 0.03, y: top, w: W * 0.94, h: bottom - top };
+    let dur = sIn.duration != null ? sec(Math.max(1, Math.min(300, num(sIn.duration, 5)))) : ds.tl.dur;
+    dur = Math.max(dur, sec(1));
+    const captions = ds.captions.map((c, k) => ({ at: c.at, until: k === ds.captions.length - 1 ? Math.max(c.until, dur - sec(0.3)) : c.until, text: c.text }));
+    const el: El = {
+      i: 0, id: 'diagram', type: 'diagram',
+      x: box.x + box.w / 2, y: box.y + box.h / 2, w: box.w, h: box.h,
+      at: 0, until: null, enter: 'none', exit: 'none', emph: [], color: accent, scale: 1,
+      p: { ds }, done: ds.tl.dur,
+    };
+    return {
+      index: si, start: 0, dur, title, sub, captions, els: [el],
+      transition: str(sIn.transition, si === 0 ? 'none' : 'fade').toLowerCase(),
+      camera: [], bg: sIn.background ? color(sIn.background, '') || null : null,
+      // stop just before the caption starts fading out
+      stops: ds.tl.steps.map((s) => Math.min(dur - 1, s.end - 7)).filter((x, i, a) => i === 0 || x > a[i - 1]),
     };
   }
 
@@ -508,6 +533,7 @@ export function normalize(input: unknown, opts: { fps?: number } = {}): NMovie {
     total: Math.max(1, start),
     progressBar: m.progress !== false,
     warnings,
+    stops: scenes.flatMap((s) => (s.stops.length ? s.stops : [s.dur]).map((x) => s.start + x)).filter((x, i, a) => i === 0 || x > a[i - 1]),
   };
 }
 

@@ -4,6 +4,19 @@ import oauth from '../../examples/oauth-google.json';
 import story from '../../examples/save-50-baht-a-day.json';
 import git from '../../examples/git-rebase-vs-merge.json';
 import k8s from '../../examples/kubernetes-autoscaling.json';
+import arch from '../../examples/bowerbird-architecture.json';
+import flow from '../../examples/flow-ai-repair-loop.json';
+import seq from '../../examples/sequence-oauth-login.json';
+import erd from '../../examples/erd-shop.json';
+import codeWalk from '../../examples/code-binary-search.json';
+
+export const DIAGRAM_EXAMPLES: { title: string; script: any }[] = [
+  { title: 'Architecture: Bowerbird', script: arch },
+  { title: 'Flow: ลูปเขียนบท + ซ่อมเอง', script: flow },
+  { title: 'Sequence: OAuth 2.0', script: seq },
+  { title: 'ERD: ร้านค้าออนไลน์', script: erd },
+  { title: 'Code: binary search', script: codeWalk },
+];
 
 export const EXAMPLES: { title: string; script: any }[] = [
   { title: 'HTTPS ทำงานยังไง', script: https },
@@ -20,7 +33,7 @@ export type Version = {
 export type Project = { id: string; title: string; created: number; updated: number; current: number; versions: Version[] };
 export type Summary = { id: string; title: string; updated: number; versions: number; aspect: string; cost_usd: number };
 export type Settings = { auth: string; api_key: string; model: string; effort: string; export_dir: string; mcp: boolean };
-export type Opts = { aspect?: string; theme?: string; seconds?: number; model?: string };
+export type Opts = { aspect?: string; theme?: string; seconds?: number; model?: string; mode?: 'diagram' | 'movie' };
 export type Job = { id: string; kind: 'write' | 'render'; stage?: string; progress?: number; done?: boolean; error?: string; path?: string };
 export type Info = {
   version: string; data: string; exportDir: string; route: string | null; routeError: string | null; claudeCode: string | null;
@@ -82,6 +95,14 @@ function seed() {
       ],
     });
   });
+  // diagrams drawn through MCP by Claude Code (newest first)
+  DIAGRAM_EXAMPLES.slice().reverse().forEach((ex, i) => {
+    const t = now() - (4 - i) * 6e5;
+    db.unshift({
+      id: `d${4 - i}`, title: ex.script.title, created: t, updated: t, current: 0,
+      versions: [{ at: t, kind: 'diagram', prompt: 'create_diagram (MCP)', model: '', via: 'mcp', cost_usd: 0, input_tokens: 0, output_tokens: 0, ms: 0, repairs: 0, warnings: [], script: ex.script }],
+    });
+  });
 }
 function summary(p: Project): Summary {
   const s = p.versions[p.current]?.script;
@@ -92,7 +113,7 @@ async function mock(cmd: string, a: any): Promise<any> {
   const get = (id: string) => db.find((p) => p.id === id)!;
   switch (cmd) {
     case 'app_info':
-      return { version: '0.1.0', data: '~/Library/Application Support/Bowerbird', exportDir: '~/Movies/Bowerbird', route: 'claude-code', routeError: null, claudeCode: '~/.local/bin/claude', renderer: { node: '/opt/homebrew/bin/node', installed: true, bundle: true, player: true }, mcp: { url: 'http://127.0.0.1:7436/mcp', command: 'claude mcp add --transport http bowerbird http://127.0.0.1:7436/mcp', on: true } };
+      return { version: '0.2.0', data: '~/Library/Application Support/Bowerbird', exportDir: '~/Movies/Bowerbird', route: 'claude-code', routeError: null, claudeCode: '~/.local/bin/claude', renderer: { node: '/opt/homebrew/bin/node', installed: true, bundle: true, player: true }, mcp: { url: 'http://127.0.0.1:7436/mcp', command: 'claude mcp add --transport http bowerbird http://127.0.0.1:7436/mcp', on: true } };
     case 'settings_get': return settings;
     case 'settings_set': settings = a.settings; return settings;
     case 'projects': return db.map(summary).sort((x, y) => y.updated - x.updated);

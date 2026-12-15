@@ -108,6 +108,10 @@ pub fn check(script: &Value) -> Report {
     };
     for (si, sc) in scenes.iter().enumerate() {
         let n = si + 1;
+        if sc.get("diagram").is_some() {
+            crate::diagram::check_scene(n, sc, &mut r);
+            continue;
+        }
         let Some(els) = sc.get("elements").and_then(Value::as_array) else {
             r.errors.push(format!("scene {n}: \"elements\" must be an array"));
             continue;
@@ -267,6 +271,10 @@ pub fn outline(script: &Value) -> Vec<String> {
             a.iter()
                 .enumerate()
                 .map(|(i, sc)| {
+                    if sc.get("diagram").is_some() {
+                        let title = s(sc.get("title"));
+                        return format!("{}. {} [{}]", i + 1, if title.is_empty() { "(no title)" } else { &title }, crate::diagram::outline(sc));
+                    }
                     let types: Vec<String> = sc
                         .get("elements")
                         .and_then(Value::as_array)

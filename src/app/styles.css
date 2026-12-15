@@ -125,7 +125,7 @@ textarea, input { font: inherit; color: inherit; }
 .title:focus { background: var(--panel); box-shadow: 0 0 0 2px var(--sel); }
 .facts { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .exports { display: flex; gap: 4px; }
-.exports button { display: flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; font-size: 12.5px; }
+.exports button { display: flex; align-items: center; gap: 5px; padding: 6px 9px; white-space: nowrap; flex: none; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; font-size: 12.5px; }
 .exports button:hover { border-color: var(--accent); color: var(--accent); }
 .rendering { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
 .rendering .bar { width: 120px; height: 5px; border-radius: 9px; background: var(--line); overflow: hidden; }
@@ -139,6 +139,10 @@ textarea, input { font: inherit; color: inherit; }
 .scenes .n { width: 19px; height: 19px; border-radius: 99px; background: var(--sel); color: var(--accent); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
 .scenes .st { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
 .scenes .d { color: var(--faint); font-size: 11px; }
+.stepbar { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; flex: none; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stepbar button { width: 30px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); display: inline-flex; align-items: center; justify-content: center; color: var(--fg); }
+.stepbar button:disabled { opacity: 0.35; }
+.stepbar button:not(:disabled):hover { border-color: var(--accent); color: var(--accent); }
 .warnings { margin-top: 8px; color: var(--warn); font-size: 12px; display: flex; gap: 6px; align-items: center; }
 
 /* side panel */

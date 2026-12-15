@@ -1,6 +1,8 @@
 pub mod ai;
+pub mod diagram;
 pub mod mcp;
 pub mod render;
+pub mod session;
 pub mod store;
 pub mod validate;
 
@@ -93,25 +95,30 @@ impl Core {
         Ok((p, r))
     }
 
-    /// Exports the current script: mp4 | gif | webm | png | html. Returns the file.
+    /// Exports the current script: mp4 | gif | webm | png | html (plays) | steps (html, one step per click) | svg.
+    /// Returns the file (for svg with several diagram scenes, the first; the others are name-2.svg, …).
     pub async fn export(&self, id: &str, format: &str, frame: Option<u32>) -> Result<PathBuf> {
         let p = self.store.get(id)?;
         let script = p.script().cloned().ok_or_else(|| anyhow!("โปรเจกต์นี้ยังไม่มีบท"))?;
         let fmt = format.to_lowercase();
-        if !["mp4", "gif", "webm", "png", "html"].contains(&fmt.as_str()) {
-            return Err(anyhow!("format must be mp4, gif, webm, png or html"));
+        if !["mp4", "gif", "webm", "png", "html", "steps", "svg"].contains(&fmt.as_str()) {
+            return Err(anyhow!("format must be mp4, gif, webm, png, html, steps or svg"));
         }
         let dir = self.store.export_dir();
         let base = render::file_name(&p.title);
-        let mut out = dir.join(format!("{base}.{fmt}"));
+        let (stem, ext) = if fmt == "steps" { (format!("{base} (steps)"), "html") } else { (base.clone(), fmt.as_str()) };
+        let mut out = dir.join(format!("{stem}.{ext}"));
         let mut n = 2;
         while out.exists() {
-            out = dir.join(format!("{base} {n}.{fmt}"));
+            out = dir.join(format!("{stem} {n}.{ext}"));
             n += 1;
         }
-        if fmt == "html" {
-            std::fs::write(&out, self.renderer().html(&script, &p.title)?)?;
+        if fmt == "html" || fmt == "steps" {
+            std::fs::write(&out, self.renderer().html(&script, &p.title, fmt == "steps")?)?;
             return Ok(out);
+        }
+        if fmt == "svg" {
+            return self.renderer().svg(&script, &out).await;
         }
         self.job(id, "render", "กำลังเตรียม…", 0.0);
         let res = self.renderer().render(&script, &out, frame, |pr, st| self.job(id, "render", st, pr)).await;

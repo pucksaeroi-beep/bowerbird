@@ -1,0 +1,36 @@
+{
+  "title": "AI เขียนบทแล้วซ่อมเองยังไง",
+  "theme": "dark",
+  "scenes": [
+    {
+      "title": "ลูปเขียนบทของ **ai.rs**",
+      "diagram": {
+        "type": "flow",
+        "nodes": [
+          { "id": "start", "label": "รับโจทย์", "shape": "start" },
+          { "id": "call", "label": "เรียก Haiku", "sub": "spec.md แคชไว้", "asset": "claude" },
+          { "id": "parse", "label": "แกะ JSON", "shape": "box" },
+          { "id": "valid", "label": "บทถูกต้อง?", "shape": "decision" },
+          { "id": "tries", "label": "ลองไม่เกิน 3 ครั้ง?", "shape": "decision" },
+          { "id": "repair", "label": "ส่ง error กลับให้แก้", "shape": "io" },
+          { "id": "save", "label": "บันทึกเวอร์ชัน", "shape": "db" },
+          { "id": "fail", "label": "แจ้งผู้ใช้", "shape": "end" },
+          { "id": "done", "label": "เสร็จ", "shape": "end", "color": "green" }
+        ],
+        "edges": [
+          "start -> call", "call -> parse", "parse -> valid",
+          "valid -> save: ใช่", "valid -> tries: ไม่",
+          "tries -> repair: ใช่", "tries -> fail: ไม่",
+          "repair -> call", "save -> done"
+        ]
+      },
+      "steps": [
+        { "say": "เริ่มจากโจทย์ แล้วเรียก Haiku พร้อมคู่มือรูปแบบบท", "show": ["start", "call", "parse"], "flow": ["start->call->parse"] },
+        { "say": "ตรวจบทด้วย validate.rs", "show": ["valid"], "focus": ["valid"], "flow": ["parse->valid"] },
+        { "say": "ถ้าผิด ส่ง error กลับไปให้ Haiku แก้เอง", "show": ["tries", "repair"], "flow": ["valid->tries->repair->call"], "note": { "on": "repair", "text": "เช่น arrow ชี้ไป id ที่ไม่มี" } },
+        { "say": "ถ้าถูก บันทึกเป็นเวอร์ชันใหม่", "show": ["save", "done"], "flow": ["valid->save->done"] },
+        { "say": "ลองครบ 3 ครั้งแล้วยังผิด ค่อยแจ้งผู้ใช้", "show": ["fail"], "flow": ["tries->fail"], "focus": ["tries", "fail"] }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "title": "Login ด้วย Google (OAuth 2.0)",
+  "theme": "light",
+  "scenes": [
+    {
+      "title": "OAuth 2.0 Authorization Code",
+      "diagram": {
+        "type": "sequence",
+        "actors": [
+          { "id": "user", "label": "ผู้ใช้", "asset": "user" },
+          { "id": "web", "label": "เว็บของเรา", "asset": "nextjs" },
+          { "id": "google", "label": "Google", "asset": "google-cloud" },
+          { "id": "api", "label": "Backend", "asset": "nodejs" }
+        ],
+        "messages": [
+          { "from": "user", "to": "web", "label": "กด Login with Google", "say": "ผู้ใช้กดปุ่ม Login" },
+          { "from": "web", "to": "google", "label": "redirect + client_id", "say": "เว็บส่งผู้ใช้ไปหน้า Google" },
+          { "from": "google", "to": "user", "label": "ขอความยินยอม", "say": "Google ถามผู้ใช้ว่ายอมให้สิทธิ์ไหม" },
+          { "from": "user", "to": "google", "label": "ยอมรับ" },
+          { "from": "google", "to": "web", "label": "code", "style": "reply", "say": "Google ส่ง **code** กลับมา (ใช้ได้ครั้งเดียว)" },
+          { "from": "web", "to": "api", "label": "POST /auth/callback" },
+          { "from": "api", "to": "google", "label": "code + client_secret", "say": "Backend แลก code เป็น token โดยใช้ secret ที่ไม่เคยออกไปหน้าเว็บ" },
+          { "from": "google", "to": "api", "label": "access_token, id_token", "style": "reply" },
+          { "from": "api", "to": "api", "label": "ตรวจ id_token, สร้าง session" },
+          { "from": "api", "to": "web", "label": "Set-Cookie: session", "style": "reply", "say": "ผู้ใช้ login สำเร็จ" }
+        ],
+        "blocks": [{ "kind": "loop", "label": "ฝั่ง server เท่านั้น", "from": 7, "to": 9 }]
+      }
+    }
+  ]
+}

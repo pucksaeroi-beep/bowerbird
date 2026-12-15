@@ -12,11 +12,11 @@ const KW = new Set(
     .split(' '),
 );
 
-const COLORS = { kw: '#C792EA', str: '#C3E88D', num: '#F78C6C', com: '#697098', fn: '#82AAFF', plain: '#E6E8F0', punct: '#89DDFF' };
+export const COLORS = { kw: '#C792EA', str: '#C3E88D', num: '#F78C6C', com: '#697098', fn: '#82AAFF', plain: '#E6E8F0', punct: '#89DDFF' };
 
 type Tok = { text: string; kind: keyof typeof COLORS };
 
-function tokenize(line: string): Tok[] {
+export function tokenize(line: string): Tok[] {
   const out: Tok[] = [];
   const re = /(\/\/.*$|#.*$|--.*$)|("(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|`[^`]*`?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][\w$]*)(?=\s*\()|([A-Za-z_][\w$]*)|([{}()[\];,.:=<>+\-*/!&|?])|(\s+)|(.)/g;
   let m: RegExpExecArray | null;

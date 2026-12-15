@@ -4,74 +4,64 @@
 
 # Bowerbird
 
-**A cheap model draws animated explainers. Haiku writes a short scene script, and Bowerbird animates it with Remotion.
-Export MP4, GIF, or one HTML file you can drop into any web page.**
+**Animated architecture, flow, sequence, ERD and code diagrams that a cheap model can draw.
+Haiku describes the structure; Bowerbird lays it out, adds logos and animates it step by step with Remotion.
+Export a click-through HTML page, MP4/GIF, PNG or SVG.**
 
 ![macOS](https://img.shields.io/badge/macOS-11%2B-black?logo=apple) ![Rust](https://img.shields.io/badge/Rust-Tauri%202-orange?logo=rust) ![Remotion](https://img.shields.io/badge/Remotion-4-0B84F3) ![License MIT](https://img.shields.io/badge/license-MIT-green)
 
 [![Download for macOS](https://img.shields.io/badge/Download-macOS%20(Apple%20Silicon)-555CE6?style=for-the-badge&logo=apple)](https://github.com/pucksaeroi-beep/bowerbird/releases/latest/download/Bowerbird-mac-arm64.dmg)
 
-[Download](#%EF%B8%8F-download) · [How it works](#-how-it-works) · [Features](#-features) · [MCP](#-use-it-from-claude-code-mcp) · [Script format](#-the-script-format) · [ภาษาไทย](#-ภาษาไทย)
+[Download](#%EF%B8%8F-download) · [Diagrams](#-diagrams) · [MCP](#-use-it-from-claude-code-mcp) · [Diagram format](#-the-diagram-format) · [Explainer videos](#-cartoon-explainer-videos) · [ภาษาไทย](#-ภาษาไทย)
 
 </div>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/app-dark.png">
-  <img src="docs/screenshots/app-light.png" alt="Bowerbird: an HTTPS explainer written by Haiku, with the edit history on the right">
-</picture>
+<img src="docs/screenshots/app-diagram.png" alt="Bowerbird playing an OAuth sequence diagram one step at a time">
 
 ## ⬇️ Download
 
 1. Download [Bowerbird-mac-arm64.dmg](https://github.com/pucksaeroi-beep/bowerbird/releases/latest/download/Bowerbird-mac-arm64.dmg), open it, and drag Bowerbird into Applications.
 2. The app is not notarized. On the first launch macOS refuses to open it. Go to **System Settings → Privacy & Security → Open Anyway**, or run
    `xattr -dr com.apple.quarantine /Applications/Bowerbird.app`.
-3. Bowerbird needs a way to reach Claude, either of these:
-   - **Claude Code**: if `claude` is installed and logged in, Bowerbird uses it. You don't need a key.
-   - **An Anthropic API key**: paste it in Settings.
-4. Video export (MP4, GIF, WebM, PNG) needs **Node.js** (`brew install node`). On the first export Bowerbird installs the Remotion
-   renderer into Application Support and Remotion downloads its own headless Chrome. This takes about a minute. HTML export works without Node.
+3. To let Bowerbird's own prompt box write diagrams, it needs a way to reach Claude: **Claude Code** (if `claude` is installed and logged in,
+   no key needed) or **an Anthropic API key** in Settings. Through MCP, the calling model writes the diagram itself and no key is needed.
+4. MP4, GIF, WebM, PNG and SVG need **Node.js** (`brew install node`). On the first video export Bowerbird installs the Remotion renderer into
+   Application Support and Remotion downloads its own headless Chrome (about a minute). HTML export works without Node.
 
 ## Why Bowerbird?
 
-Making a model draw pictures or write animation code is slow, costly, and often breaks. Bowerbird splits the job in two:
+A small model like Haiku already writes good Mermaid or HTML diagrams, but they are static and plain. It is bad at the part that makes
+an explanation land: a clean layout, real logos, and motion that shows **what happens first, and what talks to what**. Bowerbird is that part,
+as a tool the model calls:
 
-- **The model writes a script.** A small JSON file says what to show: boxes, arrows, a packet flying between them, steps, a chart, code that types
-  itself, a cartoon cat asking a question. It also sets when each thing appears and what the caption says.
-- **Bowerbird draws it.** A library of ready-made, animated components handles layout, timing, easing, fonts (including Thai), and themes.
-  A cheap model can't make it ugly.
+- **The model writes only structure**: boxes, groups, edges, tables, messages, and the steps of the story. No coordinates, no animation code.
+- **Bowerbird draws it**:
+  - [ELK](https://eclipse.dev/elk/) lays out layers, orthogonal edges and nested groups.
+  - 140 brand logos (Postgres, Kafka, Redis, React, AWS-style services, Claude …) and 100 generic icons.
+  - Each step can reveal parts, move a packet along edges, focus and dim, zoom, or pin a sticky note.
+- **Every diagram is checked.** Edges to nothing, unknown ids in steps, or bad line numbers come back as a precise list to fix.
 
-The result: **Claude Haiku 5.5 writes a 30-second explainer in about 10 seconds for about $0.001–0.003 (less than ฿0.1)**.
+**Measured.** Claude Haiku 5.5 in Claude Code was asked to *"summarise this repo and draw its architecture with animation"*:
 
-## 🧠 How it works
+- It read the code and drew three diagrams: an overview, the validation loop, and an MCP sequence.
+- It checked the previews and exported HTML and MP4.
+- It took **14 turns, 94 s and $0.021**.
 
-```
- "Explain how DNS works"  ──▶  Haiku 5.5  ──▶  script.json  ──▶  checked ──▶  Remotion components  ──▶  MP4 / GIF / HTML
-                                    ▲                              │
-                                    └──── "arrow 3 points at nothing, fix it" (at most 2 rounds)
-```
-
-- The script format is documented once, in [`prompt/spec.md`](prompt/spec.md), and sent as a cached system prompt.
-- Every reply is validated (`src-tauri/src/validate.rs`): unknown element types, arrows to missing elements, and non-numeric chart data.
-  When something is wrong, the model gets the list of problems and fixes the script.
-- The layout engine (`src/scene/normalize.ts`) fills in what the model leaves out:
-  - auto layout;
-  - default timing, so that an arrow never appears before both of its ends;
-  - space for a talking character's speech bubble;
-  - scene length from the captions' reading time.
-
-## ✨ Features
+## 📐 Diagrams
 
 | | |
 |---|---|
-| ![New](docs/screenshots/new.png) | **Describe it.** Type what to explain in any language. Choose 16:9, 9:16 (Reels, TikTok, Shorts), or 1:1, a theme (light, dark, paper, blueprint, candy), and a length, or let the model choose. |
-| ![Gallery](docs/screenshots/gallery.png) | **21 animated building blocks.** Diagrams (nodes, arrows with flowing dots, packets), steps, timelines, lists, bar, line, and pie charts, counters, progress bars, code that types itself, a terminal session, tables, sticky notes, about 200 icons, any emoji, and free SVG. **Four characters** (Pip the bird, Nova, Bolt the robot, Mo the cat) with 7 moods, poses, blinking, talking mouths, and speech bubbles. Every frame above was scripted by Haiku. |
-| ![Settings](docs/screenshots/settings.png) | **Edit by chatting.** For example, "use the dark theme", "add a summary scene", or "make the cat say…". Every version is kept and you can go back to any of them. Each version shows its model, time, and cost. You can also edit the JSON directly; the editor checks it as you type. Haiku 5.5 is the default writer; Sonnet 5.5 and Opus 5.5 are one click away. |
+| ![Architecture](docs/screenshots/diagram-bowerbird-architecture.png) | **architecture**: services, data stores and clients with real logos, nested groups (VPC, cluster, app), labelled and dashed (async) edges, and packets that travel along a path. |
+| ![Flow](docs/screenshots/diagram-flow-ai-repair-loop.png) | **flow**: logic and algorithms: start/end, decisions (yes/no edges turn green/red), input/output, data, sub-routines and loops. |
+| ![Sequence](docs/screenshots/diagram-sequence-oauth-login.png) | **sequence**: actors with logos, calls and dashed replies, self calls, and alt/loop/opt blocks. Long sequences scroll with sticky headers. |
+| ![ERD](docs/screenshots/diagram-erd-shop.png) | **erd**: tables with types, primary and foreign keys, and crow's-foot cardinality (`1--*`, or mermaid `\|\|--o{`). Foreign keys draw their own relations. |
+| ![Code](docs/screenshots/diagram-code-binary-search.png) | **code**: a walkthrough with highlighted lines per step, an explanation card, and a live variable table that flashes what changed. |
 
-**Exports**
+**Exports** (saved to `~/Movies/Bowerbird`)
 
-- **MP4** (H.264, 1080p), **WebM**, **GIF** (half size), and **PNG** frames, saved to `~/Movies/Bowerbird`.
-- **HTML**: one self-contained file of about 1 MB with the player, fonts, and script inlined. It works offline. Embed it with
-  `<iframe src="explainer.html" style="width:100%;aspect-ratio:16/9;border:0"></iframe>`.
+- **Steps (HTML)**: one self-contained page. The viewer clicks, or uses ← → / space, to go through the steps. Embed it with an `<iframe>`.
+- **HTML**: the same page playing by itself. **MP4** (1080p), **WebM**, **GIF**.
+- **PNG**: the finished diagram. **SVG**: the finished diagram as a vector file per scene, with the fonts embedded.
 
 ## 🤖 Use it from Claude Code (MCP)
 
@@ -79,41 +69,66 @@ While Bowerbird is open, it runs an MCP server on `127.0.0.1:7436`:
 
 ```bash
 claude mcp add --transport http bowerbird http://127.0.0.1:7436/mcp
+claude --model haiku    # then: "summarise this repo and draw its architecture with animation"
 ```
 
 | Tool | What it does |
 |---|---|
-| `create_animation` | Turns a description into a new animation. Haiku writes the script. Pass `preview: true` to get a contact sheet image back. |
-| `edit_animation` | Changes an animation with an instruction. The old version stays in the history. |
-| `preview` | Returns a contact sheet: 2–8 frames spread over the movie. |
-| `export` | Renders `mp4`, `gif`, `webm`, `html`, or `png` and returns the file path. |
-| `list_animations`, `get_script` | Lists saved animations, or returns one animation's script. |
-| `guide`, `set_script` | Return the script format, or save a script that you write yourself. Scripts saved this way are validated too. |
+| `diagram_guide` | The diagram format and the asset catalog. The model reads it once. |
+| `create_diagram` | Saves the diagrams the model describes (`id` makes a new version of an existing one). Returns problems to fix and **one image with the end of every step**, so the model can check its own work. |
+| `list_assets` | Finds logos and icons: `"aws"`, `"queue"`, or a category such as `database`. |
+| `read_session` | Reads a Claude Code session (`~/.claude/projects/…/<id>.jsonl`) as short text: requests, replies, tool calls and files. Use it for "summarise session X and draw it". Without an id it lists recent sessions. |
+| `preview` | Returns the contact sheet again. |
+| `export` | Renders `steps`, `html`, `mp4`, `gif`, `webm`, `png` or `svg` and returns the file path. |
+| `list_animations`, `get_script` | Lists saved work, or returns one script. |
+| `create_animation`, `edit_animation`, `guide`, `set_script` | The cartoon explainer mode (below). |
 
-A big model (Opus, Sonnet) can delegate the drawing to Haiku with `create_animation`, look at the preview, and ask for fixes. Only short
-instructions travel through the expensive model.
-
-## 📜 The script format
+## 📐 The diagram format
 
 ```json
 {
-  "title": "How caching works", "aspect": "16:9", "theme": "light", "accent": "orange",
-  "scenes": [
-    { "title": "With a cache", "caption": "The answer is already close by",
-      "elements": [
-        { "id": "app", "type": "node", "label": "App", "icon": "smartphone", "x": 15, "y": 50 },
-        { "id": "cache", "type": "node", "label": "Cache", "icon": "zap", "x": 50, "y": 50, "color": "orange" },
-        { "id": "db", "type": "node", "label": "Database", "icon": "database", "shape": "cylinder", "x": 85, "y": 50 },
-        { "type": "arrow", "from": "app", "to": "cache", "label": "hit!", "flow": true },
-        { "type": "packet", "from": "cache", "to": "app", "emoji": "📦", "at": 2.4 },
-        { "type": "character", "who": "pip", "mood": "excited", "x": 88, "y": 76, "say": "5 ms!", "at": 3 }
-      ] }
-  ]
+  "title": "Checkout", "theme": "light", "aspect": "16:9",
+  "scenes": [{
+    "title": "How an order is paid",
+    "diagram": {
+      "type": "architecture",
+      "groups": [{ "id": "cloud", "label": "Our cloud" }],
+      "nodes": [
+        { "id": "web", "label": "Web app", "sub": "Next.js", "asset": "nextjs" },
+        { "id": "api", "label": "Orders API", "asset": "go", "group": "cloud" },
+        { "id": "db", "label": "Orders DB", "asset": "postgres", "group": "cloud" },
+        { "id": "pay", "label": "Stripe", "asset": "stripe" }
+      ],
+      "edges": ["web -> api: POST /orders", "api -> db", "api -> pay: charge", "pay --> api: webhook"]
+    },
+    "steps": [
+      { "say": "The browser sends the order", "show": ["web", "api"], "flow": ["web->api"] },
+      { "say": "The API saves it", "show": ["db"], "flow": ["api->db"], "focus": ["api", "db"] },
+      { "say": "Stripe confirms later, by webhook", "show": ["pay"], "flow": ["api->pay->api"], "note": { "on": "pay", "text": "async!" } }
+    ]
+  }]
 }
 ```
 
-The full reference is [`prompt/spec.md`](prompt/spec.md), the same text the model reads. The [`examples/`](examples) folder has five scripts, four of
-them written by Haiku.
+The full reference is [`prompt/diagram.md`](prompt/diagram.md), the same text the model reads. The five diagram files in
+[`examples/`](examples) show every type. The app can also write diagrams itself: type a request, keep **ไดอะแกรม** selected, and Haiku
+writes the structure.
+
+## 🎬 Cartoon explainer videos
+
+The first Bowerbird mode is still here. Type what to explain and Haiku writes a whole scene script:
+
+- **21 animated building blocks**: nodes and arrows, steps, timelines, charts, counters, code that types itself, a terminal, tables,
+  sticky notes, about 200 icons, and any emoji.
+- **Four characters**: Pip the bird, Nova, Bolt the robot and Mo the cat, with moods, talking mouths and speech bubbles.
+- **Cost**: a 30-second clip takes about 10 seconds and costs about $0.001–0.003.
+- **Editing**: chat to change it ("use the dark theme", "make the cat say…"). Every version is kept with its model, time and cost.
+
+The format is [`prompt/spec.md`](prompt/spec.md).
+
+| | |
+|---|---|
+| ![Explainer](docs/screenshots/app-light.png) | ![Gallery](docs/screenshots/gallery.png) |
 
 ## 📦 Install from source
 
@@ -121,63 +136,88 @@ Needs Rust, Node 20+, and the Xcode Command Line Tools.
 
 ```bash
 npm install
-npm run build        # app UI + embeddable player + Remotion bundle
-npm test             # layout/timing tests (node) + script checks, storage, HTML export (cargo)
+npm run build        # app UI + embeddable player + SVG exporter + Remotion bundle
+npm test             # layout, ELK, timeline, SVG tests (node) + script/diagram checks, sessions, storage (cargo)
+npm run assets       # rebuild the logo/icon catalog from simple-icons + lucide
 npm run dist         # src-tauri/target/release/bundle/macos/Bowerbird.app
 npm run install-app  # copy to /Applications
 npm run dev          # live app
 npm run studio       # Remotion Studio with an example script
 ```
 
-To try the prompt without the app, run `scripts/try-haiku.sh "explain X" name /tmp/out`. It asks Haiku through Claude Code and renders a
-contact sheet.
-
 ## 💾 Where data lives
 
-- Projects and settings, including the API key if you set one: `~/Library/Application Support/Bowerbird/`.
-- Exports: `~/Movies/Bowerbird/`, or the folder you choose in Settings.
-- Nothing is sent anywhere except the prompt and script that go to Claude (the Anthropic API, or Claude Code).
+- **Projects and settings**: `~/Library/Application Support/Bowerbird/`. This includes the API key, if you set one.
+- **Exports**: `~/Movies/Bowerbird/`, or the folder you choose in Settings.
+- **What leaves your Mac**: only the prompt and script that go to Claude (the Anthropic API, or Claude Code).
+  `read_session` only reads local transcripts and hands them to the local MCP client that asked.
 
 ## 🧱 Project structure
 
 ```
-prompt/spec.md            the script format the model reads (single source of truth)
-src/scene/                the animation engine (React + Remotion)
-  normalize.ts            loose script → laid-out, timed movie (auto layout, timing, collision rules)
-  Movie.tsx               scenes, transitions, camera, captions, enter/exit/emphasis animations
-  elements.tsx charts.tsx code.tsx connectors.tsx character.tsx icons.ts theme.ts
+prompt/diagram.md         the diagram format the model reads
+prompt/spec.md            the cartoon explainer format
+src/diagram/              the diagram engine
+  model.ts                loose diagram JSON → clean model (edge text, mermaid-style ERD, aliases)
+  layout.ts               text sizes + ELK layout (tries a few shapes, keeps the biggest); sequence and code layouts
+  timeline.ts             what appears when, focus, packets, notes; one stop per step
+  Diagram.tsx             draws one frame as SVG (pure: the player, MP4 and SVG export share it)
+  assets.ts               logos (simple-icons) and icons (lucide) by name; brands.gen.ts / assets.json are generated
+src/svg/cli.tsx           standalone SVG export (dist-svg/svg.mjs, plain Node)
+src/scene/                the explainer engine (React + Remotion); normalize.ts also places diagram scenes
 src/app/                  the desktop UI (React), with a browser mock in api.ts for screenshots
-src/player/embed.tsx      the one-file player used by HTML export
+src/player/embed.tsx      the one-file player used by HTML export (auto or step-by-step)
 src/remotion/             the Remotion entry used for video rendering
 renderer/render.mjs       Node renderer: mp4 / gif / webm / png / contact sheets
-src-tauri/src/            Rust: ai.rs (Claude via API or Claude Code), validate.rs, store.rs, render.rs, mcp.rs
-test/                     node tests for the layout engine
+src-tauri/src/            Rust: ai.rs (Claude via API or Claude Code), validate.rs + diagram.rs (checks), session.rs, store.rs, render.rs, mcp.rs
+test/                     node tests for both engines
 ```
 
 ## 📄 License
 
-MIT for Bowerbird's own code. Video rendering uses [Remotion](https://www.remotion.dev), which has
-[its own license](https://www.remotion.dev/license): it is free for individuals and small teams, and some companies need a company license.
+MIT for Bowerbird's own code.
+
+- **Brand logos** come from [Simple Icons](https://simpleicons.org) (CC0). The brands belong to their owners.
+- **Layout** uses [ELK](https://eclipse.dev/elk/) (EPL-2.0).
+- **Video rendering** uses [Remotion](https://www.remotion.dev), which has [its own license](https://www.remotion.dev/license).
+  It is free for individuals and small teams; some companies need a company license.
 
 ---
 
 ## 🇹🇭 ภาษาไทย
 
-**Bowerbird** เป็นแอป Mac (Rust + Tauri) ที่ให้โมเดลราคาถูกอย่าง **Claude Haiku 5.5** วาดภาพเคลื่อนไหวอธิบายการทำงานต่าง ๆ
-ส่งออกเป็นวิดีโอ MP4 / GIF หรือหน้า HTML ไฟล์เดียวที่เอาไปฝังในเว็บได้
+**Bowerbird** เป็นแอป Mac (Rust + Tauri) ที่ให้โมเดลราคาถูกอย่าง **Claude Haiku 5.5** วาดไดอะแกรมเคลื่อนไหว อธิบาย architecture,
+logic flow, sequence, ฐานข้อมูล (ERD) และโค้ดทีละบรรทัด ดูทีละขั้นได้
 
-- **วิธีที่ทำให้ราคาถูกและไม่พัง:** โมเดลไม่ต้องวาดหรือเขียนโค้ดเอง แค่เขียน "บท" สั้น ๆ เป็น JSON ว่าฉากไหนมีอะไร เช่น กล่อง ลูกศร ข้อมูลที่วิ่งไปมา ขั้นตอน
-  กราฟ โค้ด หรือตัวละคร แล้ว Bowerbird วาดและทำแอนิเมชันให้ ต่อคลิป 30 วินาทีใช้เวลาประมาณ 10 วินาที **ค่าใช้จ่ายไม่ถึง 10 สตางค์**
-- **ตรวจบทอัตโนมัติ:** ถ้าบทผิด เช่น ลูกศรชี้ไปที่ของที่ไม่มีอยู่ แอปจะส่งรายการจุดผิดกลับไปให้โมเดลแก้เอง (ไม่เกิน 2 รอบ)
-- **มีส่วนประกอบสำเร็จรูป 21 แบบ:** เช่น diagram, ขั้นตอน, timeline, กราฟแท่ง/เส้น/วงกลม, ตัวเลขนับขึ้น, โค้ดพิมพ์เอง และ terminal
-  ไอคอนประมาณ 200 แบบ และ emoji ทุกตัว
-- **ตัวละคร 4 ตัว:** นก Pip, Nova, หุ่นยนต์ Bolt และแมว Mo มี 7 อารมณ์ กะพริบตา ขยับปากพูด และมีกรอบคำพูด
-- **รองรับภาษาไทยเต็มที่:** ใช้ฟอนต์ IBM Plex Sans Thai ฝังมาในตัว
-- **สั่งแก้ด้วยการแชท:** เช่น "เปลี่ยนเป็นธีมมืด" แอปเก็บทุกเวอร์ชันไว้ ย้อนกลับได้ และแต่ละเวอร์ชันบอกค่าใช้จ่ายเป็นบาท
-- **ส่งออกได้หลายแบบ:** MP4 1080p, GIF, WebM, PNG และ HTML (ฝังในเว็บด้วย iframe ได้ทันที)
-- **ใช้กับ Claude Code ได้ผ่าน MCP:** สั่ง `claude mcp add --transport http bowerbird http://127.0.0.1:7436/mcp`
-  แล้วให้ Claude สั่งสร้าง แก้ ดูภาพตัวอย่าง และส่งออกได้เอง
+- **แบ่งงานกันทำ:** Haiku เขียน Mermaid ได้ดีอยู่แล้ว แต่ทำแอนิเมชันด้วย Remotion ไม่เก่ง จึงให้มันเขียนแค่ "โครง" ว่ามีกล่องอะไร
+  อยู่กลุ่มไหน เชื่อมกันอย่างไร และเล่าเป็นขั้นตอนอย่างไร ส่วน Bowerbird ทำให้ดังนี้
+  - จัดวางด้วย ELK
+  - ใส่โลโก้จริงกว่า 140 แบรนด์ และไอคอนอีก 100 แบบ
+  - ทำแอนิเมชันทีละขั้น เช่น โชว์ส่วนใหม่ มีจุดข้อมูลวิ่งตามเส้น เน้นจุดสำคัญและหรี่ส่วนอื่น ซูม หรือแปะโน้ต
+- **มีไดอะแกรม 5 แบบ:**
+  - **architecture:** กล่องมีโลโก้ จัดกลุ่มซ้อนกันได้ และใช้เส้นประแทนงานแบบ async
+  - **flow:** มีทางแยก ใช่/ไม่ใช่ เส้นเป็นสีเขียวหรือแดงเอง
+  - **sequence:** มีกล่อง alt/loop และถ้ายาว กล้องจะเลื่อนตาม
+  - **ERD:** แสดง PK/FK และสัญลักษณ์ crow's foot
+  - **code:** ไฮไลต์บรรทัดทีละขั้น พร้อมตารางค่าตัวแปร
+- **ส่งออกได้หลายแบบ:**
+  - **HTML แบบกดทีละขั้น:** ไปขั้นถัดไปด้วยลูกศรหรือคลิก ฝังด้วย iframe ได้
+  - **HTML ที่เล่นเอง**
+  - **MP4 / GIF**
+  - **PNG และ SVG:** ภาพไดอะแกรมที่เสร็จแล้ว
+- **ใช้ผ่าน Claude Code (MCP):** ติดตั้งด้วย `claude mcp add --transport http bowerbird http://127.0.0.1:7436/mcp`
+  แล้วเปิด `claude --model haiku` ในโฟลเดอร์งาน สั่งได้เลย เช่น
+  - "สรุปการทำงานของ repo นี้แล้ววาด architecture พร้อมอนิเมชัน"
+  - "สรุป session xxxx แล้ววาดให้หน่อย" (เครื่องมือ `read_session` อ่านบทสนทนาในเครื่องให้)
 
-**เรียก Claude ได้ 2 ทาง:** ใช้ login ของ Claude Code ที่มีอยู่ในเครื่อง (ไม่ต้องใส่ key) หรือใส่ Anthropic API key ในหน้าตั้งค่า
+  `create_diagram` ส่งภาพตอนจบของทุกขั้นกลับไปให้ AI ตรวจงานตัวเอง
+- **ผลทดสอบจริง:** ให้ Haiku 5.5 อ่าน repo นี้แล้ววาด ได้ไดอะแกรม 3 ฉาก พร้อมไฟล์ HTML และ MP4
+  ใช้ 14 รอบ 94 วินาที ค่าใช้จ่าย **$0.021 (ประมาณ 70 สตางค์)**
+- **โหมดคลิปการ์ตูนยังอยู่:** พิมพ์โจทย์แล้ว Haiku เขียนบทคลิป มีตัวละครนก Pip, Nova, หุ่นยนต์ Bolt และแมว Mo
+  มีกราฟ โค้ด และ terminal ใช้เวลาประมาณ 10 วินาทีต่อคลิป และไม่ถึง 10 สตางค์
 
-**ส่งออกวิดีโอต้องมี Node.js** (`brew install node`) ครั้งแรกแอปจะติดตั้งตัว render ให้เอง ใช้เวลาประมาณ 1 นาที ส่วนการส่งออก HTML ไม่ต้องมี Node
+**เรียก Claude ได้ 2 ทาง:** ใช้ login ของ Claude Code ในเครื่อง (ไม่ต้องใส่ key) หรือใส่ Anthropic API key ในหน้าตั้งค่า
+
+**การส่งออก:**
+- **ต้องมี Node.js** (`brew install node`) สำหรับ MP4, GIF, PNG และ SVG ครั้งแรกแอปจะติดตั้งตัว render ให้เอง ใช้เวลาประมาณ 1 นาที
+- **HTML ไม่ต้องมี Node**

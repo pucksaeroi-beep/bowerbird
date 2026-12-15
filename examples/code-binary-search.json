@@ -1,0 +1,21 @@
+{
+  "title": "Binary search ทีละบรรทัด",
+  "theme": "dark",
+  "scenes": [
+    {
+      "title": "หา **23** ใน [2, 5, 8, 12, 16, 23, 38, 56]",
+      "diagram": {
+        "type": "code",
+        "file": "search.ts",
+        "code": "function binarySearch(arr: number[], target: number) {\n  let lo = 0;\n  let hi = arr.length - 1;\n  while (lo <= hi) {\n    const mid = Math.floor((lo + hi) / 2);\n    if (arr[mid] === target) return mid;\n    if (arr[mid] < target) lo = mid + 1;\n    else hi = mid - 1;\n  }\n  return -1;\n}"
+      },
+      "steps": [
+        { "title": "ตั้งขอบเขต", "say": "เริ่มจากทั้ง array: lo ชี้ตัวแรก hi ชี้ตัวสุดท้าย", "lines": "2-3", "vars": { "lo": 0, "hi": 7 } },
+        { "title": "ดูตรงกลาง", "say": "mid = 3 → arr[3] = 12", "lines": "5", "vars": { "mid": 3, "arr[mid]": 12 } },
+        { "title": "12 < 23", "say": "ค่ากลางน้อยกว่าเป้า ทิ้งครึ่งซ้าย", "lines": "7", "vars": { "lo": 4 } },
+        { "title": "รอบที่ 2", "say": "mid = 5 → arr[5] = 23", "lines": "4-5", "vars": { "mid": 5, "arr[mid]": 23 } },
+        { "title": "เจอแล้ว!", "say": "ตรงกับเป้า คืนค่า index 5 ใช้แค่ 2 รอบจาก 8 ตัว", "lines": "6", "vars": { "result": 5 } }
+      ]
+    }
+  ]
+}

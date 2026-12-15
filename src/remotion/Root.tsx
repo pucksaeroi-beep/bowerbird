@@ -3,6 +3,7 @@ import React from 'react';
 import { Composition } from 'remotion';
 import { Movie } from '../scene/Movie';
 import { normalize } from '../scene/normalize';
+import { prepare } from '../diagram/prepare';
 import demo from '../../examples/how-https-works.json';
 
 export const Root: React.FC = () => (
@@ -13,10 +14,11 @@ export const Root: React.FC = () => (
     width={1920}
     height={1080}
     durationInFrames={300}
-    defaultProps={{ script: demo as unknown }}
-    calculateMetadata={({ props }) => {
-      const m = normalize(props.script, { fps: 30 });
-      return { durationInFrames: m.total, width: m.W, height: m.H };
+    defaultProps={{ script: demo as unknown, stops: [] as number[] }}
+    calculateMetadata={async ({ props }) => {
+      const script = await prepare(props.script);
+      const m = normalize(script, { fps: 30 });
+      return { durationInFrames: m.total, width: m.W, height: m.H, props: { script, stops: m.stops } };
     }}
   />
 );
