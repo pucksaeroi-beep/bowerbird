@@ -14,6 +14,9 @@ const run = (cmd, args) => execFileSync(cmd, args, { stdio: 'inherit' });
 const rel = 'src-tauri/target/release/bundle';
 const dir = readdirSync(rel).find((d) => d === 'macos' && existsSync(join(rel, d, `${name}.app`)));
 if (!dir) { console.error(`${name}.app not found — run \`npm run dist\` first`); process.exit(1); }
+// Never ship a stale build under a new tag.
+const built = execFileSync('defaults', ['read', join(process.cwd(), rel, dir, `${name}.app`, 'Contents/Info.plist'), 'CFBundleShortVersionString'], { encoding: 'utf8' }).trim();
+if (built !== pkg.version) { console.error(`${name}.app is ${built}, package.json is ${pkg.version} — run \`npm run dist\` first`); process.exit(1); }
 
 const stage = join(rel, 'dmg-stage');
 rmSync(stage, { recursive: true, force: true });
