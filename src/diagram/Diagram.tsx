@@ -7,7 +7,7 @@ import { alpha, tint, FONT, MONO, PALETTE, PALETTE_ORDER, type Theme } from '../
 import { tokenize, COLORS } from '../scene/code';
 import { assetFor } from './assets';
 import { wrap, measure } from './text';
-import { F, pointAt, type Box, type DLayout, type LNode, type Pt } from './layout';
+import { F, T, TL, MM, pointAt, type Box, type DLayout, type LNode, type Pt } from './layout';
 import type { Card, DModel, DNode } from './model';
 import type { Timeline, TStep } from './timeline';
 
@@ -22,6 +22,7 @@ export type DiagramProps = {
   box: Box; // where it goes, in frame px
   standalone?: boolean; // export: add xmlns and a background
   still?: boolean; // finished picture: everything shown, no focus, notes or packets
+  view?: VB; // a fixed camera (the editor), instead of following the steps
 };
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -105,7 +106,7 @@ function crow(end: Pt, toward: Pt, c: Card, stroke: string, bg: string, key: str
   return <g key={key}>{parts}</g>;
 }
 
-function AssetIcon({ name, x, y, size, theme, fallback }: { name: string; x: number; y: number; size: number; theme: Theme; fallback: string }) {
+export function AssetIcon({ name, x, y, size, theme, fallback }: { name: string; x: number; y: number; size: number; theme: Theme; fallback: string }) {
   const a = assetFor(name);
   if (!a) return null;
   if (a.kind === 'brand') {
@@ -142,7 +143,7 @@ function stepAt(tl: Timeline, f: number): { k: number; p: number } {
   return { k, p: ease(f - tl.steps[k].start, 10) };
 }
 
-type VB = { x: number; y: number; w: number; h: number };
+export type VB = { x: number; y: number; w: number; h: number };
 function fit(b: VB, aspect: number): VB {
   // grow the smaller side so the box has the frame's aspect, centred
   if (b.w / b.h > aspect) { const h = b.w / aspect; return { x: b.x, y: b.y - (h - b.h) / 2, w: b.w, h }; }
@@ -151,10 +152,10 @@ function fit(b: VB, aspect: number): VB {
 }
 const mixVB = (a: VB, b: VB, t: number): VB => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
 
-function camera(model: DModel, L: DLayout, tl: Timeline, f: number, fps: number, box: Box, still = false): VB {
+export function camera(model: DModel, L: DLayout, tl: Timeline, f: number, fps: number, box: Box, still = false): VB {
   const aspect = box.w / box.h;
   const pad = 24;
-  let base = fit({ x: -pad, y: -pad, w: L.w + pad * 2, h: L.h + pad * 2 }, aspect);
+  let base = fit({ x: (L.ox ?? 0) - pad, y: (L.oy ?? 0) - pad, w: L.w + pad * 2, h: L.h + pad * 2 }, aspect);
   // don't blow small diagrams up past 1.35×
   const maxScale = 1.35;
   if (box.w / base.w > maxScale) {
@@ -205,7 +206,7 @@ function camera(model: DModel, L: DLayout, tl: Timeline, f: number, fps: number,
 
 export function DiagramSvg(props: DiagramProps) {
   const { model, layout: L, tl, f, fps, theme, accent, box, standalone, still } = props;
-  const vb = camera(model, L, tl, f, fps, box, still);
+  const vb = props.view ?? camera(model, L, tl, f, fps, box, still);
   const card = over(theme.card, theme.bg);
   const at = stepAt(tl, f);
   const sk = at.k;
@@ -234,7 +235,7 @@ export function DiagramSvg(props: DiagramProps) {
   const dimNode = (id: string) => {
     const a = fPrev && !fPrev.nodes.has(id) ? 1 : 0;
     const b = fNow && !fNow.nodes.has(id) ? 1 : 0;
-    return 1 - 0.68 * (a + (b - a) * sp);
+    return 1 - dimK * (a + (b - a) * sp);
   };
   const dimEdge = (id: string) => {
     const a = fPrev && !fPrev.edges.has(id) ? 1 : 0;
@@ -251,6 +252,28 @@ export function DiagramSvg(props: DiagramProps) {
     if (at == null || f < at) return { op: 0, sc: 0.86 };
     const s = spring({ frame: f - at, fps, config: { damping: 14, stiffness: 170, mass: 0.6 } });
     return { op: clamp01((f - at) / 7), sc: 0.86 + 0.14 * Math.min(1, s) };
+  };
+  const enter = (at: number | undefined, mode: string) => enterFx(at, mode, f, fps);
+
+  // the step's focus, moved by the chosen emphasis (pulse, shake, bounce …)
+  const focusMode = model.anim.focus;
+  const focusFx = (id: string) => {
+    if (!step || still || !step.focusNodes.includes(id)) return { dx: 0, dy: 0, sc: 1, glow: 0, ring: 1 };
+    const t = f - step.start;
+    const decay = Math.max(0, 1 - t / 26);
+    switch (focusMode) {
+      case 'pulse': { const w = 0.5 + 0.5 * Math.sin((t / fps) * Math.PI * 2.4); return { dx: 0, dy: 0, sc: 1 + 0.035 * w, glow: 0, ring: 0.55 + 0.45 * w }; }
+      case 'glow': return { dx: 0, dy: 0, sc: 1, glow: 1, ring: 0 };
+      case 'shake': return { dx: Math.sin(t * 1.3) * 9 * decay, dy: 0, sc: 1, glow: 0, ring: 1 };
+      case 'bounce': return { dx: 0, dy: -Math.abs(Math.sin((t / 26) * Math.PI * 2)) * 26 * decay, sc: 1, glow: 0, ring: 1 };
+      default: return { dx: 0, dy: 0, sc: 1, glow: 0, ring: 1 };
+    }
+  };
+  const dimK = focusMode === 'spotlight' ? 0.86 : 0.68;
+  const markOf = (id: string) => {
+    const at = tl.markAt?.[id];
+    if (still) return at != null ? 1 : 0;
+    return at == null || f < at ? 0 : ease(f - at, 12);
   };
 
   let body: React.ReactNode = null;
@@ -275,27 +298,67 @@ export function DiagramSvg(props: DiagramProps) {
             </g>
           );
         })}
+        {model.type === 'timeline' && L.track && (() => {
+          // the line the events sit on, drawn first
+          const p = still ? 1 : ease(f, fps * 0.8);
+          const { from: a, to: b } = L.track;
+          return <line x1={a.x} y1={a.y} x2={a.x + (b.x - a.x) * p} y2={a.y + (b.y - a.y) * p} stroke={alpha(theme.fg, theme.dark ? 0.35 : 0.22)} strokeWidth={8} strokeLinecap="round" />;
+        })()}
+        {model.type === 'timeline' && model.nodes.map((n, i) => {
+          const b = L.nodes[n.id];
+          if (!b?.dot) return null;
+          const { op } = appear(tl.nodeAt[n.id]);
+          if (op <= 0) return null;
+          const c = nodeColor(n, i, accent);
+          const across = L.track && L.track.from.y === L.track.to.y;
+          const dot = b.dot;
+          const edgeY = b.side! < 0 ? b.y + b.h : b.y;
+          const t = f - (tl.nodeAt[n.id] ?? 0);
+          const halo = n.state === 'now' ? 0.5 + 0.5 * Math.sin((t / fps) * Math.PI * 2) : 0;
+          const r = TL.dot * (n.state === 'now' ? 1.15 : 1);
+          return (
+            <g key={'dot' + n.id} opacity={op * dimNode(n.id)}>
+              {across
+                ? <line x1={dot.x} y1={dot.y} x2={dot.x} y2={edgeY} stroke={alpha(c, 0.55)} strokeWidth={3} strokeDasharray={n.state === 'next' ? '6 6' : undefined} />
+                : <line x1={dot.x} y1={dot.y} x2={b.x} y2={dot.y} stroke={alpha(c, 0.55)} strokeWidth={3} strokeDasharray={n.state === 'next' ? '6 6' : undefined} />}
+              {n.state === 'now' && <circle cx={dot.x} cy={dot.y} r={r + 8 + halo * 10} fill={alpha(c, 0.18 + 0.12 * (1 - halo))} />}
+              <circle cx={dot.x} cy={dot.y} r={r} fill={n.state === 'next' ? card : c} stroke={n.state === 'next' ? c : card} strokeWidth={n.state === 'next' ? 4 : 5} strokeDasharray={n.state === 'next' ? '5 4' : undefined} />
+              {n.state === 'done' && <path d={`M ${dot.x - 6} ${dot.y + 0.5} l 4 4.5 l 8 -9`} stroke="#fff" strokeWidth={3.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
+              {(b.dateLines ?? []).map((t2, j, all) => across
+                ? <text key={j} x={dot.x} y={b.side! < 0 ? dot.y + 50 + j * 30 : dot.y - 30 - (all.length - 1 - j) * 30} textAnchor="middle" fontSize={TL.date} fontWeight={700} fill={c}>{t2}</text>
+                : <text key={j} x={dot.x - 34} y={dot.y + 8 + j * 30 - ((all.length - 1) * 30) / 2} textAnchor="end" fontSize={TL.date} fontWeight={700} fill={c}>{t2}</text>)}
+            </g>
+          );
+        })}
         {model.edges.map((e) => {
           const le = L.edges[e.id];
           const at = tl.edgeAt[e.id];
           if (!le || at == null || f < at) return null;
-          const draw = ease(f - at, 16);
+          const style = still ? 'draw' : model.anim.edges;
+          const draw = style === 'fade' ? 1 : ease(f - at, 16);
+          const fadeIn = style === 'fade' ? ease(f - at, 14) : 1;
           const flowNow = step?.flows.filter((x) => x.edge === e.id) ?? [];
           const hot = flowNow.some((x) => f >= x.start) ? ease(f - Math.min(...flowNow.map((x) => x.start)), 8) : 0;
           const yes = YES.test(e.label.trim()), no = NO.test(e.label.trim());
-          const baseCol = e.color ?? (yes ? PALETTE.green : no ? PALETTE.red : theme.dark ? alpha(theme.fg, 0.62) : alpha(theme.fg, 0.5));
+          const mk = e.status ? markOf(e.id) : 0;
+          const mm = model.type === 'mindmap';
+          const child = mm ? model.nodes.find((x) => x.id === e.to) : undefined;
+          const branchCol = child ? topicColor(child, L.nodes[child.id], accent) : null;
+          let baseCol = e.color ?? branchCol ?? (yes ? PALETTE.green : no ? PALETTE.red : theme.dark ? alpha(theme.fg, 0.62) : alpha(theme.fg, 0.5));
+          if (mk > 0) baseCol = e.status === 'added' ? PALETTE.green : e.status === 'removed' ? PALETTE.red : PALETTE.orange;
           const col = hot > 0 ? accent : baseCol;
           const erd = model.type === 'erd';
-          const pts = erd ? le.points : trimEnd(le.points, 12);
-          const d = roundPath(pts);
-          const sw = (erd ? 2.6 : 3) + hot * 1.8;
+          const pts = erd || mm ? le.points : trimEnd(le.points, 12);
+          const d = mm ? 'M ' + le.points.map((p) => `${p.x} ${p.y}`).join(' L ') : roundPath(pts);
+          const sw = mm ? Math.max(3, 8 - (child?.level ?? 1) * 1.8) + hot * 1.8 : (erd ? 2.6 : 3) + hot * 1.8 + (mk > 0 && e.status === 'added' ? 1.2 : 0);
           const id = `m-${e.id.replace(/[^\w]/g, '_')}`;
-          const op = dimEdge(e.id);
+          const op = dimEdge(e.id) * fadeIn * (e.status === 'removed' ? 1 - 0.45 * mk : 1);
           const n = le.points.length;
           const lbl = le.label;
+          const dashed = e.dashed || (e.status === 'removed' && mk > 0.5);
           return (
             <g key={'e' + e.id} opacity={op}>
-              {e.dashed && (
+              {dashed && (
                 <mask id={id} maskUnits="userSpaceOnUse">
                   <path d={d} stroke="#fff" strokeWidth={sw * 4} fill="none" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - draw} />
                 </mask>
@@ -308,13 +371,17 @@ export function DiagramSvg(props: DiagramProps) {
                 fill="none"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                pathLength={e.dashed ? undefined : 1}
-                strokeDasharray={e.dashed ? '10 8' : '1 1'}
-                strokeDashoffset={e.dashed ? 0 : 1 - draw}
-                mask={e.dashed ? `url(#${id})` : undefined}
+                pathLength={dashed ? undefined : 1}
+                strokeDasharray={dashed ? '10 8' : '1 1'}
+                strokeDashoffset={dashed ? 0 : 1 - draw}
+                mask={dashed ? `url(#${id})` : undefined}
               />
-              {!erd && draw > 0.9 && head(le.points[n - 1], le.points[n - 2], 16, col)}
-              {!erd && e.both && draw > 0.9 && head(le.points[0], le.points[1], 16, col)}
+              {style === 'flow' && draw >= 0.99 && !dashed && (
+                // marching gaps: the line looks alive, in the direction it points
+                <path d={d} stroke={card} strokeOpacity={0.85} strokeWidth={Math.max(1.4, sw * 0.55)} fill="none" strokeLinecap="round" strokeDasharray="3 15" strokeDashoffset={-((f - at) * 1.4) % 18} />
+              )}
+              {!erd && !mm && draw > 0.9 && head(le.points[n - 1], le.points[n - 2], 16, col)}
+              {!erd && !mm && e.both && draw > 0.9 && head(le.points[0], le.points[1], 16, col)}
               {erd && draw > 0.6 && e.card && (
                 <g opacity={ease(f - at - 8, 8)}>
                   {crow(le.points[0], le.points[1], e.card[0], col, card, 's')}
@@ -335,13 +402,27 @@ export function DiagramSvg(props: DiagramProps) {
         {model.nodes.map((n, i) => {
           const b = L.nodes[n.id];
           if (!b) return null;
-          const { op, sc } = appear(tl.nodeAt[n.id]);
-          if (op <= 0) return null;
-          const ring = ringOf(n.id);
+          const a = enter(tl.nodeAt[n.id], still ? 'none' : n.enter ?? model.anim.enter);
+          if (a.op <= 0) return null;
+          const fx = focusFx(n.id);
+          const ring = ringOf(n.id) * fx.ring;
           const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+          const k = b.fs ?? 1;
+          const plain = k !== 1 ? { ...b, w: b.w / k, h: b.h / k } : b;
+          const mk = n.status ? markOf(n.id) : 0;
+          const clip = a.wipe < 1 ? `w-${n.id.replace(/[^\w]/g, '_')}` : undefined;
+          const glow = fx.glow * ringOf(n.id);
           return (
-            <g key={'n' + n.id} opacity={op * dimNode(n.id)} transform={`translate(${cx} ${cy}) scale(${sc * (1 + 0.035 * ring)}) translate(${-cx} ${-cy})`}>
-              <NodeShape n={n} b={b} i={i} theme={theme} accent={accent} card={card} ring={ring} />
+            <g key={'n' + n.id} opacity={a.op * dimNode(n.id)}
+              transform={`translate(${cx + a.dx + fx.dx} ${cy + a.dy + fx.dy}) rotate(${a.rot}) scale(${a.sx * fx.sc * (1 + 0.035 * ring)} ${a.sy * fx.sc * (1 + 0.035 * ring)}) translate(${-cx} ${-cy})`}
+              style={glow > 0 ? { filter: `drop-shadow(0 0 ${18 * glow}px ${alpha(accent, 0.9)})` } : undefined}>
+              {clip && <clipPath id={clip}><rect x={b.x - 12} y={b.y - 12} width={(b.w + 24) * a.wipe} height={b.h + 24} /></clipPath>}
+              <g clipPath={clip ? `url(#${clip})` : undefined} opacity={n.status === 'removed' ? 1 - 0.5 * mk : 1}>
+                {k !== 1
+                  ? <g transform={`translate(${b.x} ${b.y}) scale(${k}) translate(${-b.x} ${-b.y})`}><NodeShape n={n} b={plain} i={i} theme={theme} accent={accent} card={card} ring={ring} /></g>
+                  : <NodeShape n={n} b={b} i={i} theme={theme} accent={accent} card={card} ring={ring} />}
+              </g>
+              {mk > 0 && <DiffMark n={n} b={b} p={mk} theme={theme} card={card} thai={model.thai} />}
             </g>
           );
         })}
@@ -351,8 +432,38 @@ export function DiagramSvg(props: DiagramProps) {
           const tt = (f - fl.start) / fl.dur;
           if (tt > 1.25) return null;
           const pts = fl.reverse ? reversePts(le.points) : le.points;
-          const p = pointAt(pts, Easing.inOut(Easing.quad)(clamp01(tt)));
+          const ez = Easing.inOut(Easing.quad);
+          const p = pointAt(pts, ez(clamp01(tt)));
           const o = tt > 1 ? 1 - (tt - 1) / 0.25 : 1;
+          const kind = model.anim.packet;
+          if (kind === 'comet') {
+            return (
+              <g key={'p' + i} opacity={o}>
+                {[5, 4, 3, 2, 1].map((j) => { const q = pointAt(pts, ez(clamp01(tt - j * 0.035))); return <circle key={j} cx={q.x} cy={q.y} r={9.5 - j * 1.3} fill={accent} opacity={0.5 - j * 0.08} />; })}
+                <circle cx={p.x} cy={p.y} r={18} fill={alpha(accent, 0.25)} />
+                <circle cx={p.x} cy={p.y} r={10} fill={accent} stroke={card} strokeWidth={3} />
+              </g>
+            );
+          }
+          if (kind === 'pulse') {
+            const w = (f - fl.start) % 12 / 12;
+            return (
+              <g key={'p' + i} opacity={o}>
+                <circle cx={p.x} cy={p.y} r={10 + w * 18} fill="none" stroke={accent} strokeWidth={3} opacity={1 - w} />
+                <circle cx={p.x} cy={p.y} r={10} fill={accent} stroke={card} strokeWidth={3} />
+              </g>
+            );
+          }
+          if (kind !== 'dot' && assetFor(kind)) {
+            // a small icon travels the line: an envelope, a file, a key …
+            return (
+              <g key={'p' + i} opacity={o}>
+                <circle cx={p.x} cy={p.y} r={30} fill={alpha(accent, 0.2)} />
+                <circle cx={p.x} cy={p.y} r={23} fill={card} stroke={accent} strokeWidth={3} />
+                <AssetIcon name={kind} x={p.x - 13} y={p.y - 13} size={26} theme={theme} fallback={accent} />
+              </g>
+            );
+          }
           return (
             <g key={'p' + i} opacity={o}>
               <circle cx={p.x} cy={p.y} r={17} fill={alpha(accent, 0.25)} />
@@ -525,6 +636,87 @@ function NodeShape({ n, b, i, theme, accent, card, ring }: { n: DNode; b: LNode;
           <path d={`M ${b.x} ${b.y + ry} V ${b.y + b.h - ry} A ${b.w / 2} ${ry} 0 0 0 ${b.x + b.w} ${b.y + b.h - ry} V ${b.y + ry}`} fill={over(alpha(c, 0.12), card)} stroke={c} strokeWidth={2.4} />
           <ellipse cx={cx} cy={b.y + ry} rx={b.w / 2} ry={ry} fill={over(alpha(c, 0.25), card)} stroke={c} strokeWidth={2.4} />
           {textBlock(midTop(b.h - ry, b.y + ry))}
+        </g>
+      );
+    }
+    case 'text': {
+      // a summary card: left-aligned title and readable body text
+      const x = b.x + T.pad;
+      const hasHead = b.lines.length > 0;
+      const headH = hasHead ? Math.max(b.icon ? T.icon : 0, b.lines.length * T.lhT) : 0;
+      const titleX = x + (b.icon ? T.icon + 16 : 0);
+      const titleY = b.y + T.pad + (b.icon && b.lines.length * T.lhT < T.icon ? (T.icon - b.lines.length * T.lhT) / 2 : 0) + T.title * 0.92;
+      const bodyTop = b.y + T.pad + headH + (hasHead ? 14 : 0) + T.body * 0.95;
+      const bodyX = x + (hasHead ? 0 : T.dot);
+      return (
+        <g>
+          {shadow}
+          {ringEl}
+          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={20} fill={card} stroke={stroke} strokeWidth={2} />
+          <rect x={b.x} y={b.y + 18} width={6} height={Math.max(10, b.h - 36)} rx={3} fill={c} />
+          {b.icon && hasHead && (
+            <>
+              <rect x={x} y={b.y + T.pad} width={T.icon} height={T.icon} rx={13} fill={alpha(c, theme.dark ? 0.2 : 0.12)} />
+              <AssetIcon name={n.asset} x={x + 9} y={b.y + T.pad + 9} size={T.icon - 18} theme={theme} fallback={c} />
+            </>
+          )}
+          {hasHead && <Lines lines={b.lines} x={titleX} y={titleY} size={T.title} weight={700} fill={theme.fg} lh={T.lhT} anchor="start" />}
+          {!hasHead && b.subLines.length > 0 && <circle cx={x + 9} cy={bodyTop - T.body * 0.33} r={7} fill={c} />}
+          {b.subLines.length > 0 && <Lines lines={b.subLines} x={bodyX} y={bodyTop} size={T.body} weight={400} fill={theme.fg} lh={T.lhB} anchor="start" />}
+        </g>
+      );
+    }
+    case 'event': {
+      // a timeline card: colour bar on top, optional icon, title and text
+      const x = b.x + TL.pad;
+      const hasHead = b.lines.length > 0 || b.icon;
+      const headH = hasHead ? Math.max(b.icon ? TL.icon : 0, b.lines.length * TL.lhT) : 0;
+      const titleX = x + (b.icon ? TL.icon + 14 : 0);
+      const top = b.y + TL.pad + 6;
+      const titleY = top + (b.icon && b.lines.length * TL.lhT < TL.icon ? (TL.icon - b.lines.length * TL.lhT) / 2 : 0) + TL.title * 0.9;
+      const bodyTop = top + headH + (hasHead ? 10 : 0) + TL.body * 0.95;
+      const next = n.state === 'next';
+      return (
+        <g>
+          {shadow}
+          {ringEl}
+          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={18} fill={card} stroke={next ? c : stroke} strokeWidth={next ? 2.4 : 2} strokeDasharray={next ? '9 7' : undefined} />
+          <path d={`M ${b.x} ${b.y + 18} Q ${b.x} ${b.y} ${b.x + 18} ${b.y} H ${b.x + b.w - 18} Q ${b.x + b.w} ${b.y} ${b.x + b.w} ${b.y + 18} V ${b.y + 7} H ${b.x} Z`} fill={c} />
+          {b.icon && (
+            <>
+              <rect x={x} y={top} width={TL.icon} height={TL.icon} rx={11} fill={alpha(c, theme.dark ? 0.2 : 0.12)} />
+              <AssetIcon name={n.asset} x={x + 7} y={top + 7} size={TL.icon - 14} theme={theme} fallback={c} />
+            </>
+          )}
+          <Lines lines={b.lines} x={titleX} y={titleY} size={TL.title} weight={700} fill={theme.fg} lh={TL.lhT} anchor="start" />
+          {b.subLines.length > 0 && <Lines lines={b.subLines} x={x} y={bodyTop} size={TL.body} weight={400} fill={theme.muted} lh={TL.lhB} anchor="start" />}
+        </g>
+      );
+    }
+    case 'topic': {
+      const lv = n.level ?? 2;
+      const tc = topicColor(n, b, accent);
+      const size = lv === 0 ? MM.root : lv === 1 ? MM.l1 : MM.l2;
+      const iconW = b.icon ? size * 1.25 + 10 : 0;
+      const textH = b.lines.length * size * MM.lh + b.subLines.length * size * 0.72 * MM.lh;
+      const tx = b.x + MM.padX + iconW;
+      const ty = b.y + (b.h - textH) / 2 + size * 0.95;
+      const filled = lv <= 1;
+      const fg = filled ? (lum(tc) > 0.7 ? '#1E1B24' : '#fff') : theme.fg;
+      return (
+        <g>
+          {!filled && shadow}
+          {ring > 0 && <rect x={b.x - 7} y={b.y - 7} width={b.w + 14} height={b.h + 14} rx={lv === 0 ? (b.h + 14) / 2 : 22} fill="none" stroke={accent} strokeWidth={4} opacity={ring} />}
+          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={lv === 0 ? Math.min(b.h / 2, 48) : lv === 1 ? 18 : 14}
+            fill={filled ? tc : over(alpha(tc, theme.dark ? 0.2 : 0.1), card)} stroke={filled ? 'none' : alpha(tc, 0.8)} strokeWidth={2.2} />
+          {lv === 0 && <rect x={b.x + 6} y={b.y + 6} width={b.w - 12} height={b.h - 12} rx={Math.min((b.h - 12) / 2, 42)} fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth={2} />}
+          {b.icon && (
+            filled
+              ? <><circle cx={b.x + MM.padX + size * 0.62} cy={b.y + b.h / 2} r={size * 0.72} fill="rgba(255,255,255,0.92)" /><AssetIcon name={n.asset} x={b.x + MM.padX + size * 0.62 - size * 0.45} y={b.y + b.h / 2 - size * 0.45} size={size * 0.9} theme={{ ...theme, dark: false }} fallback={tc} /></>
+              : <AssetIcon name={n.asset} x={b.x + MM.padX} y={b.y + b.h / 2 - size * 0.6} size={size * 1.2} theme={theme} fallback={tc} />
+          )}
+          <Lines lines={b.lines} x={tx} y={ty} size={size} weight={lv <= 1 ? 700 : 500} fill={fg} lh={size * MM.lh} anchor="start" />
+          {b.subLines.length > 0 && <Lines lines={b.subLines} x={tx} y={ty + b.lines.length * size * MM.lh} size={size * 0.72} weight={400} fill={filled ? fg : theme.muted} lh={size * 0.72 * MM.lh} anchor="start" />}
         </g>
       );
     }
@@ -762,6 +954,72 @@ function CodeWalk({ model, layout: L, tl, f, fps, theme, accent, card }: Diagram
               </g>
             );
           })}
+        </g>
+      )}
+    </g>
+  );
+}
+
+
+/** Entrance presets for a box: how it looks `f - at` frames after it starts to show. */
+export function enterFx(at: number | undefined, mode: string, f: number, fps: number) {
+  const none = { op: 0, dx: 0, dy: 0, sx: 1, sy: 1, rot: 0, wipe: 1 };
+  if (at == null || f < at) return none;
+  const t = f - at;
+  const e = (n: number) => ease(t, n);
+  const sp = (damping: number, stiffness = 170) => spring({ frame: t, fps, config: { damping, stiffness, mass: 0.6 } });
+  const base = { op: 1, dx: 0, dy: 0, sx: 1, sy: 1, rot: 0, wipe: 1 };
+  switch (mode) {
+    case 'none': return base;
+    case 'fade': return { ...base, op: e(12) };
+    case 'rise': { const p = e(16); return { ...base, op: p, dy: (1 - p) * 46 }; }
+    case 'drop': { const p = sp(9, 140); return { ...base, op: clamp01(t / 5), dy: (1 - p) * -90 }; }
+    case 'zoom': { const p = e(14); return { ...base, op: p, sx: 0.35 + 0.65 * p, sy: 0.35 + 0.65 * p }; }
+    case 'slide': { const p = e(16); return { ...base, op: p, dx: (1 - p) * -110 }; }
+    case 'flip': { const p = e(16); return { ...base, op: clamp01(t / 4), sx: Math.max(0.02, p) }; }
+    case 'bounce': { const p = sp(6, 210); return { ...base, op: clamp01(t / 4), sx: p, sy: p }; }
+    case 'wipe': return { ...base, op: clamp01(t / 3), wipe: e(18) };
+    default: { const p = sp(14); return { ...base, op: clamp01(t / 7), sx: 0.86 + 0.14 * Math.min(1, p), sy: 0.86 + 0.14 * Math.min(1, p) }; }
+  }
+}
+
+/** Mindmap: each branch has its own colour, inherited by everything under it. */
+function topicColor(n: DNode, b: LNode | undefined, accent: string): string {
+  if (n.color) return n.color;
+  if ((n.level ?? 0) === 0) return accent;
+  const k = b?.branch ?? 0;
+  const order = PALETTE_ORDER.filter((x) => PALETTE[x] !== accent);
+  return PALETTE[order[((k % order.length) + order.length) % order.length]] ?? accent;
+}
+
+const DIFF_WORDS = {
+  added: ['+ NEW', '+ ใหม่'],
+  removed: ['− REMOVED', '− ลบออก'],
+  changed: ['~ CHANGED', '~ เปลี่ยน'],
+};
+
+/** The added / removed / changed mark on a box (diff diagrams). */
+function DiffMark({ n, b, p, theme, card, thai }: { n: DNode; b: LNode; p: number; theme: Theme; card: string; thai: boolean }) {
+  const st = n.status as 'added' | 'removed' | 'changed';
+  if (!st) return null;
+  const c = st === 'added' ? PALETTE.green : st === 'removed' ? PALETTE.red : PALETTE.orange;
+  const word = DIFF_WORDS[st][thai ? 1 : 0];
+  const tw = measure(word, 19, 700) + 26;
+  const bx = b.x + b.w - tw + 12, by = b.y - 17;
+  const sc = 0.6 + 0.4 * p;
+  const wasText = st === 'changed' && n.was && n.was !== n.label ? `${thai ? 'เดิม' : 'was'}: ${n.was}` : '';
+  return (
+    <g opacity={p}>
+      <rect x={b.x - 6} y={b.y - 6} width={b.w + 12} height={b.h + 12} rx={22} fill="none" stroke={c} strokeWidth={3.6} strokeDasharray={st === 'removed' ? '10 7' : undefined} />
+      {st === 'removed' && <line x1={b.x + 14} y1={b.y + b.h / 2} x2={b.x + 14 + (b.w - 28) * p} y2={b.y + b.h / 2} stroke={c} strokeWidth={4} strokeLinecap="round" />}
+      <g transform={`translate(${bx + tw / 2} ${by + 15}) scale(${sc}) translate(${-(bx + tw / 2)} ${-(by + 15)})`}>
+        <rect x={bx} y={by} width={tw} height={30} rx={15} fill={c} stroke={card} strokeWidth={3} />
+        <text x={bx + tw / 2} y={by + 21} textAnchor="middle" fontSize={19} fontWeight={700} fill="#fff">{word}</text>
+      </g>
+      {wasText && (
+        <g>
+          <rect x={b.x} y={b.y + b.h + 10} width={Math.min(b.w + 120, measure(wasText, 18, 500) + 24)} height={30} rx={9} fill={alpha(c, theme.dark ? 0.25 : 0.12)} />
+          <text x={b.x + 12} y={b.y + b.h + 31} fontSize={18} fontWeight={500} fill={theme.fg} textDecoration="line-through">{wasText}</text>
         </g>
       )}
     </g>

@@ -1,0 +1,21 @@
+{
+  "title": "ความสามารถของ Bowerbird",
+  "theme": "light",
+  "scenes": [
+    {
+      "title": "Bowerbird ทำอะไรได้บ้าง",
+      "diagram": {
+        "type": "mindmap",
+        "animate": { "enter": "zoom" },
+        "root": { "label": "Bowerbird", "asset": "bird" },
+        "branches": [
+          { "label": "ไดอะแกรม", "asset": "network", "children": ["Architecture", "Flow", "Sequence", "ERD", "Code"] },
+          { "label": "หน้าข้อความ", "asset": "file-text", "children": ["Summary", "Timeline", "Mindmap"] },
+          { "label": "เทียบก่อน/หลัง", "asset": "git-compare", "children": ["เพิ่ม", "ลบ", "เปลี่ยน"] },
+          { "label": "ส่งออก", "asset": "download", "children": ["HTML ทีละขั้น", "MP4 / GIF", "PNG / SVG"] },
+          { "label": "คลังพร้อมใช้", "asset": "package", "children": ["มาสคอต 6 ตัว", "ท่าเข้าฉาก 9 แบบ", "เทมเพลต"] }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "title": "เทคสแตก",
+  "template": {
+    "type": "mindmap",
+    "about": "frontend / backend / data / infra branches"
+  },
+  "scenes": [
+    {
+      "title": "เทคสแตกของเรา",
+      "diagram": {
+        "type": "mindmap",
+        "root": {
+          "label": "ระบบของเรา",
+          "asset": "layers"
+        },
+        "branches": [
+          {
+            "label": "Frontend",
+            "asset": "browser",
+            "children": [
+              {
+                "label": "Next.js",
+                "asset": "nextjs"
+              },
+              {
+                "label": "Tailwind",
+                "asset": "tailwindcss"
+              }
+            ]
+          },
+          {
+            "label": "Backend",
+            "asset": "server",
+            "children": [
+              {
+                "label": "Go",
+                "asset": "go"
+              },
+              {
+                "label": "gRPC",
+                "asset": "grpc"
+              }
+            ]
+          },
+          {
+            "label": "Data",
+            "asset": "database",
+            "children": [
+              {
+                "label": "Postgres",
+                "asset": "postgres"
+              },
+              {
+                "label": "Redis",
+                "asset": "redis"
+              }
+            ]
+          },
+          {
+            "label": "Infra",
+            "asset": "cloud",
+            "children": [
+              {
+                "label": "Kubernetes",
+                "asset": "kubernetes"
+              },
+              {
+                "label": "Terraform",
+                "asset": "terraform"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

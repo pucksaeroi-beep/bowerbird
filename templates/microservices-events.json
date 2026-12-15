@@ -1,0 +1,109 @@
+{
+  "title": "Microservices + event bus",
+  "template": {
+    "type": "architecture",
+    "about": "API gateway, services with their own DB, Kafka between them"
+  },
+  "scenes": [
+    {
+      "title": "Microservices คุยกันผ่าน event",
+      "diagram": {
+        "type": "architecture",
+        "animate": {
+          "packet": "comet",
+          "edges": "flow"
+        },
+        "nodes": [
+          {
+            "id": "gw",
+            "label": "API gateway",
+            "asset": "gateway"
+          },
+          {
+            "id": "order",
+            "label": "Order service",
+            "asset": "service"
+          },
+          {
+            "id": "pay",
+            "label": "Payment service",
+            "asset": "payment"
+          },
+          {
+            "id": "notify",
+            "label": "Notification",
+            "asset": "notification"
+          },
+          {
+            "id": "bus",
+            "label": "Kafka",
+            "asset": "kafka"
+          },
+          {
+            "id": "odb",
+            "label": "Orders DB",
+            "asset": "postgres"
+          },
+          {
+            "id": "pdb",
+            "label": "Payments DB",
+            "asset": "mongodb"
+          }
+        ],
+        "edges": [
+          "gw -> order: POST /orders",
+          "order -> odb",
+          "order -> bus: OrderCreated",
+          "bus -> pay",
+          "pay -> pdb",
+          "pay -> bus: PaymentDone",
+          "bus -> notify"
+        ]
+      },
+      "steps": [
+        {
+          "say": "คำสั่งซื้อเข้ามาทาง gateway",
+          "show": [
+            "gw",
+            "order",
+            "odb"
+          ],
+          "flow": [
+            "gw -> order -> odb"
+          ]
+        },
+        {
+          "say": "Order ประกาศ event ลง Kafka แทนการเรียกตรง",
+          "show": [
+            "bus"
+          ],
+          "flow": [
+            "order -> bus"
+          ],
+          "focus": [
+            "bus"
+          ]
+        },
+        {
+          "say": "Payment ฟัง event แล้วตัดเงิน",
+          "show": [
+            "pay",
+            "pdb"
+          ],
+          "flow": [
+            "bus -> pay -> pdb"
+          ]
+        },
+        {
+          "say": "ทุก service ที่สนใจก็ฟัง event เดียวกันได้",
+          "show": [
+            "notify"
+          ],
+          "flow": [
+            "pay -> bus -> notify"
+          ]
+        }
+      ]
+    }
+  ]
+}

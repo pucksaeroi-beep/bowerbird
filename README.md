@@ -4,7 +4,7 @@
 
 # Bowerbird
 
-**Animated architecture, flow, sequence, ERD and code diagrams that a cheap model can draw.
+**Animated architecture, flow, sequence, ERD, code, timeline, mindmap and before/after diagrams that a cheap model can draw.
 Haiku describes the structure; Bowerbird lays it out, adds logos and animates it step by step with Remotion.
 Export a click-through HTML page, MP4/GIF, PNG or SVG.**
 
@@ -12,7 +12,7 @@ Export a click-through HTML page, MP4/GIF, PNG or SVG.**
 
 [![Download for macOS](https://img.shields.io/badge/Download-macOS%20(Apple%20Silicon)-555CE6?style=for-the-badge&logo=apple)](https://github.com/pucksaeroi-beep/bowerbird/releases/latest/download/Bowerbird-mac-arm64.dmg)
 
-[Download](#%EF%B8%8F-download) · [Diagrams](#-diagrams) · [MCP](#-use-it-from-claude-code-mcp) · [Diagram format](#-the-diagram-format) · [Explainer videos](#-cartoon-explainer-videos) · [ภาษาไทย](#-ภาษาไทย)
+[Download](#%EF%B8%8F-download) · [Diagrams](#-diagrams) · [Edit in the app](#%EF%B8%8F-edit-in-the-app) · [MCP](#-use-it-from-claude-code-mcp) · [Diagram format](#-the-diagram-format) · [Explainer videos](#-cartoon-explainer-videos) · [ภาษาไทย](#-ภาษาไทย)
 
 </div>
 
@@ -37,7 +37,7 @@ as a tool the model calls:
 - **The model writes only structure**: boxes, groups, edges, tables, messages, and the steps of the story. No coordinates, no animation code.
 - **Bowerbird draws it**:
   - [ELK](https://eclipse.dev/elk/) lays out layers, orthogonal edges and nested groups.
-  - 140 brand logos (Postgres, Kafka, Redis, React, AWS-style services, Claude …) and 100 generic icons.
+  - 140 brand logos (Postgres, Kafka, Redis, React, AWS-style services, Claude …) and 180 generic icons.
   - Each step can reveal parts, move a packet along edges, focus and dim, zoom, or pin a sticky note.
 - **Every diagram is checked.** Edges to nothing, unknown ids in steps, or bad line numbers come back as a precise list to fix.
 
@@ -56,6 +56,34 @@ as a tool the model calls:
 | ![Sequence](docs/screenshots/diagram-sequence-oauth-login.png) | **sequence**: actors with logos, calls and dashed replies, self calls, and alt/loop/opt blocks. Long sequences scroll with sticky headers. |
 | ![ERD](docs/screenshots/diagram-erd-shop.png) | **erd**: tables with types, primary and foreign keys, and crow's-foot cardinality (`1--*`, or mermaid `\|\|--o{`). Foreign keys draw their own relations. |
 | ![Code](docs/screenshots/diagram-code-binary-search.png) | **code**: a walkthrough with highlighted lines per step, an explanation card, and a live variable table that flashes what changed. |
+| ![Summary](docs/screenshots/diagram-summary-session-recap.png) | **summary**: a page of big, readable text cards (title, text, bullet points, icon) in 1–4 columns, one card per step. For a recap of a repo or a session. |
+| ![Timeline](docs/screenshots/diagram-timeline-roadmap.png) | **timeline**: a roadmap, release history or incident log. Events marked done (tick), now (pulsing) or next (dashed); across the screen, or top to bottom when there are many. |
+| ![Mindmap](docs/screenshots/diagram-mindmap-features.png) | **mindmap**: one idea in the middle, branches on both sides, one colour per branch, any depth. Plays the root, then one branch at a time. |
+| ![Diff](docs/screenshots/diagram-diff-add-cache.png) | **diff**: write the system `before` and `after` a PR. Bowerbird draws one picture: new parts green, removed parts red and struck through, changed parts orange with the old text. |
+| ![Presenter](docs/screenshots/diagram-presenter-mascot.png) | **mascot presenter** (any diagram): Bowie the bowerbird, Hoot the owl, Pip, Nova, Bolt or Mo stands beside the diagram, waves, points at the focus, cheers at the end and talks with the captions. |
+
+Boxes in the other diagrams grow with long text instead of cutting it, and `"size": "l"` or `"xl"` gives one box room for a few sentences.
+
+**Animation presets** (`"animate"` on any diagram): boxes enter with `pop`, `fade`, `rise`, `drop`, `zoom`, `slide`, `flip`, `bounce` or
+`wipe`; focus shows as a `ring`, `pulse`, `glow`, `shake`, `bounce` or `spotlight`; lines `draw`, `fade` or keep `flow`ing; and the
+packet that travels along a flow is a `dot`, a `comet`, a `pulse` or any icon (`mail`, `file`, `key`, `rocket` …).
+
+**14 ready-made templates** (`templates/`): web 3-tier, microservices with an event bus, CI/CD, RAG, login flow, Stripe payment sequence,
+booking ERD, agent loop, roadmap, incident timeline, tech-stack mindmap, PR diff, session recap, pros/cons. Start one from the app's
+home screen, or let the model fetch one with `get_template` and only change the names.
+
+## ✏️ Edit in the app
+
+<img src="docs/screenshots/app-editor.png" alt="Edit mode: a box selected with handles, the inspector, the timeline and the animation library">
+
+- **แก้ภาพ (edit picture)**: drag boxes, resize them from the edge or corner, and change a box's name, detail, icon, colour and text size.
+  Lines keep their route when a box only grows, and groups grow around what they hold. Saved as a new version: positions go to
+  `diagram.edit`, text changes go to the node itself, so the model can keep working on the same JSON.
+- **Timeline**: a track for scenes, one for steps and one for the mascot, like a video editor. Double-click to rename a scene or rewrite a
+  caption, drag a step's right edge to set its length (`"seconds"`), pick the mascot's mood per step. Every block shows its JSON path,
+  and **ดูใน JSON** jumps there.
+- **คลัง (library)**: templates (add as a scene or open as new work), the six mascots, every animation preset with a live preview on hover,
+  and all 320 logos and icons with search. One click applies it to the current scene.
 
 **Exports** (saved to `~/Movies/Bowerbird`)
 
@@ -77,6 +105,7 @@ claude --model haiku    # then: "summarise this repo and draw its architecture w
 | `diagram_guide` | The diagram format and the asset catalog. The model reads it once. |
 | `create_diagram` | Saves the diagrams the model describes (`id` makes a new version of an existing one). Returns problems to fix and **one image with the end of every step**, so the model can check its own work. |
 | `list_assets` | Finds logos and icons: `"aws"`, `"queue"`, or a category such as `database`. |
+| `list_templates`, `get_template` | Ready-made diagram scripts to start from: the model changes the names instead of writing everything. |
 | `read_session` | Reads a Claude Code session (`~/.claude/projects/…/<id>.jsonl`) as short text: requests, replies, tool calls and files. Use it for "summarise session X and draw it". Without an id it lists recent sessions. |
 | `preview` | Returns the contact sheet again. |
 | `export` | Renders `steps`, `html`, `mp4`, `gif`, `webm`, `png` or `svg` and returns the file path. |
@@ -110,8 +139,8 @@ claude --model haiku    # then: "summarise this repo and draw its architecture w
 }
 ```
 
-The full reference is [`prompt/diagram.md`](prompt/diagram.md), the same text the model reads. The five diagram files in
-[`examples/`](examples) show every type. The app can also write diagrams itself: type a request, keep **ไดอะแกรม** selected, and Haiku
+The full reference is [`prompt/diagram.md`](prompt/diagram.md), the same text the model reads. The diagram files in
+[`examples/`](examples) show every type, and [`templates/`](templates) holds the ready-made scripts. The app can also write diagrams itself: type a request, keep **ไดอะแกรม** selected, and Haiku
 writes the structure.
 
 ## 🎬 Cartoon explainer videos
@@ -163,9 +192,12 @@ src/diagram/              the diagram engine
   timeline.ts             what appears when, focus, packets, notes; one stop per step
   Diagram.tsx             draws one frame as SVG (pure: the player, MP4 and SVG export share it)
   assets.ts               logos (simple-icons) and icons (lucide) by name; brands.gen.ts / assets.json are generated
+  edit.ts                 changes the editor and timeline make to a script (node fields, steps, positions)
+templates/                ready-made diagram scripts (MCP list_templates / get_template, the app's library)
 src/svg/cli.tsx           standalone SVG export (dist-svg/svg.mjs, plain Node)
 src/scene/                the explainer engine (React + Remotion); normalize.ts also places diagram scenes
-src/app/                  the desktop UI (React), with a browser mock in api.ts for screenshots
+src/app/                  the desktop UI (React), with a browser mock in api.ts for screenshots;
+                          Editor.tsx (edit picture), Timeline.tsx (tracks), Library.tsx (templates, mascots, motion, icons)
 src/player/embed.tsx      the one-file player used by HTML export (auto or step-by-step)
 src/remotion/             the Remotion entry used for video rendering
 renderer/render.mjs       Node renderer: mp4 / gif / webm / png / contact sheets
@@ -192,14 +224,29 @@ logic flow, sequence, ฐานข้อมูล (ERD) และโค้ดท
 - **แบ่งงานกันทำ:** Haiku เขียน Mermaid ได้ดีอยู่แล้ว แต่ทำแอนิเมชันด้วย Remotion ไม่เก่ง จึงให้มันเขียนแค่ "โครง" ว่ามีกล่องอะไร
   อยู่กลุ่มไหน เชื่อมกันอย่างไร และเล่าเป็นขั้นตอนอย่างไร ส่วน Bowerbird ทำให้ดังนี้
   - จัดวางด้วย ELK
-  - ใส่โลโก้จริงกว่า 140 แบรนด์ และไอคอนอีก 100 แบบ
+  - ใส่โลโก้จริงกว่า 140 แบรนด์ และไอคอนอีก 180 แบบ
   - ทำแอนิเมชันทีละขั้น เช่น โชว์ส่วนใหม่ มีจุดข้อมูลวิ่งตามเส้น เน้นจุดสำคัญและหรี่ส่วนอื่น ซูม หรือแปะโน้ต
-- **มีไดอะแกรม 5 แบบ:**
+- **มีไดอะแกรม 9 แบบ:**
   - **architecture:** กล่องมีโลโก้ จัดกลุ่มซ้อนกันได้ และใช้เส้นประแทนงานแบบ async
   - **flow:** มีทางแยก ใช่/ไม่ใช่ เส้นเป็นสีเขียวหรือแดงเอง
   - **sequence:** มีกล่อง alt/loop และถ้ายาว กล้องจะเลื่อนตาม
   - **ERD:** แสดง PK/FK และสัญลักษณ์ crow's foot
   - **code:** ไฮไลต์บรรทัดทีละขั้น พร้อมตารางค่าตัวแปร
+  - **summary:** หน้าสรุปเป็นข้อความ การ์ดตัวใหญ่อ่านง่าย 1–4 คอลัมน์ ขึ้นทีละการ์ด
+  - **timeline:** roadmap ประวัติเวอร์ชัน หรือไทม์ไลน์เหตุขัดข้อง มีสถานะ เสร็จแล้ว / กำลังทำ / ต่อไป
+  - **mindmap:** หัวข้อกลางแตกกิ่งสองฝั่ง กิ่งละสี ซ้อนได้หลายชั้น
+  - **diff:** เขียนระบบ `before` และ `after` แล้วได้ภาพเดียวที่บอกว่าเพิ่มอะไร (เขียว) ลบอะไร (แดงขีดฆ่า) เปลี่ยนอะไร (ส้ม พร้อมข้อความเดิม)
+  - กล่องขยายตามความยาวข้อความแทนการตัดเป็น … และกำหนด `"size": "l"` หรือ `"xl"` ให้กล่องใหญ่ขึ้นได้
+- **มาสคอตผู้นำเสนอ:** Bowie (นกบาวเวอร์), Hoot (นกฮูกใส่แว่น), Pip, Nova, Bolt, Mo ยืนข้างไดอะแกรม โบกมือ ชี้จุดที่เน้น
+  ดีใจตอนจบ และขยับปากตามคำบรรยาย
+- **ชุดแอนิเมชันสำเร็จรูป (`animate`):** กล่องปรากฏ 10 แบบ, การเน้น 6 แบบ, เส้น 3 แบบ และของที่วิ่งตามเส้นเป็นจุด ดาวหาง หรือไอคอนอะไรก็ได้ เช่น ซองจดหมาย
+- **เทมเพลต 14 แบบ** พร้อมใช้ ไม่ต้องให้ AI เขียนใหม่ทุกครั้ง (`list_templates` / `get_template` หรือกดจากหน้าแรกของแอป)
+- **แก้ในแอปได้เอง (ไม่เสียค่า AI):**
+  - **แก้ภาพ:** ลากย้ายกล่อง ลากขอบหรือมุมเพื่อปรับขนาด ดับเบิลคลิกแก้ชื่อ เปลี่ยนรายละเอียด ไอคอน สี ขนาดตัวอักษร
+  - **ไทม์ไลน์แบบโปรแกรมตัดต่อ:** แทร็กฉาก แทร็กขั้น และแทร็กมาสคอต ดับเบิลคลิกเปลี่ยนชื่อฉากหรือคำบรรยาย ลากขอบขวาเพื่อตั้งเวลาแต่ละขั้น
+    เลือกอารมณ์มาสคอตรายขั้น ทุกบล็อกบอก JSON path และกด "ดูใน JSON" ได้
+  - **คลัง:** เทมเพลต มาสคอต แอนิเมชัน (ชี้เมาส์ดูตัวอย่าง) และโลโก้/ไอคอน 320 แบบ คลิกเดียวใช้กับฉากที่เปิดอยู่
+  - ทุกการแก้บันทึกเป็นเวอร์ชันใหม่ ย้อนกลับได้
 - **ส่งออกได้หลายแบบ:**
   - **HTML แบบกดทีละขั้น:** ไปขั้นถัดไปด้วยลูกศรหรือคลิก ฝังด้วย iframe ได้
   - **HTML ที่เล่นเอง**

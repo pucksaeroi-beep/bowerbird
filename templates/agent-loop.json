@@ -1,0 +1,60 @@
+{
+  "title": "Agent loop ของ Claude Code",
+  "template": {
+    "type": "flow",
+    "about": "read request → plan → call tools → check → answer"
+  },
+  "scenes": [
+    {
+      "title": "Agent ทำงานเป็นวง",
+      "mascot": "bolt",
+      "diagram": {
+        "type": "flow",
+        "animate": {
+          "focus": "pulse",
+          "edges": "flow"
+        },
+        "nodes": [
+          {
+            "id": "req",
+            "label": "รับคำขอ",
+            "shape": "start"
+          },
+          {
+            "id": "think",
+            "label": "คิดแผน",
+            "asset": "brain"
+          },
+          {
+            "id": "tool",
+            "label": "เรียก tool",
+            "asset": "terminal"
+          },
+          {
+            "id": "look",
+            "label": "ดูผลลัพธ์",
+            "asset": "eye"
+          },
+          {
+            "id": "done",
+            "label": "เสร็จหรือยัง?",
+            "shape": "decision"
+          },
+          {
+            "id": "ans",
+            "label": "ตอบผู้ใช้",
+            "shape": "end"
+          }
+        ],
+        "edges": [
+          "req -> think",
+          "think -> tool",
+          "tool -> look",
+          "look -> done",
+          "done -> think: ยัง",
+          "done -> ans: เสร็จ"
+        ]
+      }
+    }
+  ]
+}

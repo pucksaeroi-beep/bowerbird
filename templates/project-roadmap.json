@@ -1,0 +1,45 @@
+{
+  "title": "Roadmap โปรเจกต์",
+  "template": {
+    "type": "timeline",
+    "about": "quarters with done / now / next"
+  },
+  "scenes": [
+    {
+      "title": "Roadmap ปีนี้",
+      "diagram": {
+        "type": "timeline",
+        "events": [
+          {
+            "date": "Q1",
+            "title": "MVP",
+            "text": "ฟีเจอร์หลักใช้งานได้",
+            "asset": "rocket",
+            "status": "done"
+          },
+          {
+            "date": "Q2",
+            "title": "เปิด beta",
+            "text": "ผู้ใช้ 100 คนแรก",
+            "asset": "users",
+            "status": "done"
+          },
+          {
+            "date": "Q3",
+            "title": "ระบบจ่ายเงิน",
+            "text": "แผนรายเดือน",
+            "asset": "payment",
+            "status": "now"
+          },
+          {
+            "date": "Q4",
+            "title": "แอปมือถือ",
+            "text": "iOS และ Android",
+            "asset": "mobile",
+            "status": "next"
+          }
+        ]
+      }
+    }
+  ]
+}

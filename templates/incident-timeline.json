@@ -1,0 +1,46 @@
+{
+  "title": "ไทม์ไลน์เหตุขัดข้อง",
+  "template": {
+    "type": "timeline",
+    "about": "postmortem: detect, mitigate, fix, follow-up"
+  },
+  "scenes": [
+    {
+      "title": "เกิดอะไรขึ้นคืนวันศุกร์",
+      "diagram": {
+        "type": "timeline",
+        "direction": "down",
+        "events": [
+          {
+            "date": "22:04",
+            "title": "แจ้งเตือน error 5xx พุ่ง",
+            "asset": "alert",
+            "color": "red"
+          },
+          {
+            "date": "22:11",
+            "title": "พบว่า deploy ใหม่ทำ connection pool เต็ม",
+            "asset": "bug"
+          },
+          {
+            "date": "22:15",
+            "title": "Rollback เวอร์ชันก่อนหน้า",
+            "asset": "rollback"
+          },
+          {
+            "date": "22:20",
+            "title": "ระบบกลับมาปกติ",
+            "asset": "ok",
+            "color": "green"
+          },
+          {
+            "date": "จันทร์",
+            "title": "เพิ่ม load test ใน CI",
+            "asset": "checklist",
+            "status": "next"
+          }
+        ]
+      }
+    }
+  ]
+}

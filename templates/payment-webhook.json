@@ -1,0 +1,76 @@
+{
+  "title": "จ่ายเงินผ่าน Stripe",
+  "template": {
+    "type": "sequence",
+    "about": "checkout, redirect, webhook confirms the order"
+  },
+  "scenes": [
+    {
+      "title": "จ่ายเงินแล้ว order ยืนยันยังไง",
+      "diagram": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "u",
+            "label": "ผู้ใช้",
+            "asset": "user"
+          },
+          {
+            "id": "web",
+            "label": "เว็บ",
+            "asset": "browser"
+          },
+          {
+            "id": "api",
+            "label": "API",
+            "asset": "server"
+          },
+          {
+            "id": "st",
+            "label": "Stripe",
+            "asset": "stripe"
+          }
+        ],
+        "messages": [
+          {
+            "from": "u",
+            "to": "web",
+            "label": "กดชำระเงิน"
+          },
+          {
+            "from": "web",
+            "to": "api",
+            "label": "POST /checkout"
+          },
+          {
+            "from": "api",
+            "to": "st",
+            "label": "สร้าง Checkout Session"
+          },
+          {
+            "from": "st",
+            "to": "api",
+            "label": "session url",
+            "style": "reply"
+          },
+          {
+            "from": "web",
+            "to": "st",
+            "label": "redirect ไปหน้าจ่าย"
+          },
+          {
+            "from": "st",
+            "to": "api",
+            "label": "webhook: payment_succeeded",
+            "say": "อย่าเชื่อหน้า success อย่างเดียว ให้รอ webhook"
+          },
+          {
+            "from": "api",
+            "to": "api",
+            "label": "ยืนยัน order"
+          }
+        ]
+      }
+    }
+  ]
+}

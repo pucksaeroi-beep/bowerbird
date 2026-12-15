@@ -1,0 +1,41 @@
+{
+  "title": "สรุป session",
+  "template": {
+    "type": "summary",
+    "about": "a page of readable cards: goal, what changed, result, next"
+  },
+  "scenes": [
+    {
+      "title": "สรุปงานรอบนี้",
+      "diagram": {
+        "type": "summary",
+        "items": [
+          {
+            "title": "เป้าหมาย",
+            "text": "สิ่งที่ผู้ใช้ขอ ในหนึ่งถึงสองประโยค",
+            "asset": "target"
+          },
+          {
+            "title": "ทำอะไรไป",
+            "points": [
+              "เปลี่ยนแปลงที่ 1",
+              "เปลี่ยนแปลงที่ 2",
+              "เปลี่ยนแปลงที่ 3"
+            ],
+            "asset": "write"
+          },
+          {
+            "title": "ผลลัพธ์",
+            "text": "ทดสอบผ่าน และวัดผลได้อย่างไร",
+            "asset": "ok"
+          },
+          {
+            "title": "ต่อไป",
+            "text": "สิ่งที่ยังค้างหรือควรทำต่อ",
+            "asset": "flag"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 // A diagram scene inside the movie: model + layout + timeline, plus captions and step stops.
 import { parseDiagram, type DModel } from './model';
 import { buildTimeline, type Timeline } from './timeline';
-import { layoutSequence, layoutCode, type DLayout, type LNode } from './layout';
+import { layoutSequence, layoutCode, layoutSummary, layoutTimeline, layoutMindmap, applyEdits, type DLayout, type LNode } from './layout';
 import { measure } from './text';
 
 export type DiagramScene = { model: DModel; layout: DLayout; tl: Timeline; captions: { at: number; until: number; text: string }[] };
@@ -21,6 +21,9 @@ export function diagramScene(sIn: any, fps: number): DiagramScene {
 export function fallbackLayout(d: DModel): DLayout {
   if (d.type === 'sequence') return layoutSequence(d);
   if (d.type === 'code') return layoutCode(d);
+  if (d.type === 'summary') return applyEdits(d, layoutSummary(d));
+  if (d.type === 'timeline') return applyEdits(d, layoutTimeline(d));
+  if (d.type === 'mindmap') return applyEdits(d, layoutMindmap(d));
   const rank: Record<string, number> = {};
   const r = (id: string, seen = new Set<string>()): number => {
     if (rank[id] != null) return rank[id];

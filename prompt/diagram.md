@@ -34,6 +34,8 @@ Each scene has one `diagram` and optional `steps`. Scene `title` may use `**bold
 ```
 - `edges`: `a -> b: label`, `-->` dashed (async / reply), `<->` both ways, chains `a -> b -> c`.
 - `sub`: a short second line (tech, file, port). `asset`: a logo/icon from the catalog (list_assets).
+- A box is for 2–4 words plus a short `sub`. Long text makes the box wider; `"size": "l"` (or `"xl"`) lets one box
+  take a few sentences. Paragraphs belong in a `summary` scene, a step `say`, or a `note`.
 - `direction`: "right" or "down" — leave it out and Bowerbird picks what fits best.
 - An edge may point at a group id.
 
@@ -86,7 +88,97 @@ with steps: `{ "title": "Start", "say": "sum starts at 0", "lines": "2-3", "vars
 `lines`: "4", "2-3", or "2-3,7". `vars` show a live variable table (only changed keys needed).
 Keep code ≤ 40 lines; cut what does not matter.
 
-## Steps (architecture / flow / erd)
+### summary — a page of text: recap, key points, pros/cons, "what we learned"
+```json
+{ "type": "summary",
+  "items": [
+    { "title": "What it does", "text": "Turns a session into an animated architecture diagram.", "asset": "claude" },
+    { "title": "Why", "text": "Haiku writes the structure; Bowerbird does layout and motion.", "points": ["cheap", "fast"] },
+    "A plain point without a title is fine too"
+  ] }
+```
+- Big readable cards in a grid; Bowerbird picks 1–4 columns (`"columns": 2` to choose). Ids are `p1`, `p2` … unless given.
+- `text` up to ~3 sentences per card, `points` become bullets. ≤ 8 items per page; use another scene for more.
+- No `steps`: one card appears at a time. Use it as the first or last scene to sum up a repo or a session.
+
+### timeline — roadmap, history, release notes, an incident minute by minute
+```json
+{ "type": "timeline",
+  "events": [
+    "Q1: MVP",
+    { "date": "Q2", "title": "Beta", "text": "first 100 users", "asset": "users", "status": "done" },
+    { "date": "Q3", "title": "Payments", "status": "now" },
+    { "date": "Q4", "title": "Mobile app", "status": "next" }
+  ] }
+```
+- `status`: `done` (tick), `now` (pulsing), `next` (dashed, planned). Ids are `e1`, `e2` … unless given.
+- Across the screen for ≤ 8 events on a wide frame; otherwise top to bottom (`"direction": "down"` to force it).
+- No `steps`: one event appears at a time.
+
+### mindmap — topics around one idea: a tech stack, a feature map, a brainstorm
+```json
+{ "type": "mindmap",
+  "root": { "label": "Our system", "asset": "layers" },
+  "branches": [
+    { "label": "Frontend", "asset": "browser", "children": ["Next.js", "Tailwind"] },
+    { "label": "Data", "children": [{ "label": "Postgres", "asset": "postgres" }, "Redis"] }
+  ] }
+```
+- Any depth; each branch gets its own colour; branches spread over both sides.
+- Ids: `root`, then the label in lower case with `_` for spaces (`"Front end"` → `front_end`), or give `id`.
+- No `steps`: the root, then one branch at a time.
+
+### diff — before / after: what a PR or a migration changes
+```json
+{ "type": "diff",
+  "before": { "type": "architecture", "nodes": ["web", "api", "db"], "edges": ["web -> api", "api -> db"] },
+  "after":  { "type": "architecture", "nodes": ["web", "api", { "id": "cache", "asset": "redis" }, "db"],
+              "edges": ["web -> api", "api -> cache", "api -> db"] } }
+```
+- Write both versions in full with the same ids. Bowerbird draws one picture: new parts green with **+ NEW**,
+  removed parts red, dashed and struck through, changed parts (label / detail / icon differ) orange with the old text.
+- Works for architecture, flow and erd. Steps may use any id from either side.
+- No `steps`: how it was → what goes → what comes → what changed.
+- You can also mark one diagram by hand: `"status": "added" | "removed" | "changed"` on a node, or an edge string
+  starting with `+ `, `- ` or `~ ` (`"+ api -> cache"`).
+
+## Animation presets (any diagram)
+
+```json
+"animate": { "enter": "rise", "focus": "pulse", "packet": "mail", "edges": "flow" }
+```
+- `enter` (how boxes appear): `pop` (default), `fade`, `rise`, `drop`, `zoom`, `slide`, `flip`, `bounce`, `wipe`, `none`.
+  A node may set its own `"enter"`.
+- `focus` (how `focus` highlights): `ring` (default), `pulse`, `glow`, `shake`, `bounce`, `spotlight` (dims the rest more).
+- `packet` (what travels along a `flow`): `dot` (default), `comet`, `pulse`, or any asset name — `mail`, `file`, `key`,
+  `user`, `database`, `rocket`, `payment` … — drawn as a small icon.
+- `edges`: `draw` (default, lines draw in), `fade`, `flow` (marching dashes that keep moving).
+
+## Mascot presenter (optional)
+
+A character stands beside the diagram and reacts to each step, its mouth moving with the captions.
+```json
+{ "title": "How it works", "mascot": "bowie", "diagram": { ... },
+  "steps": [ { "say": "…", "show": ["api"], "mascot": { "mood": "thinking", "pose": "point", "say": "Watch this!" } } ] }
+```
+- Characters: `bowie` (bowerbird, default), `hoot` (owl with glasses), `pip`, `nova`, `bolt`, `mo`.
+  Object form: `{ "who": "hoot", "side": "left", "color": "#2563eb" }`.
+- By itself it waves on the first step, points at focus steps and cheers on the last.
+  Step `mascot`: `mood` neutral | happy | excited | thinking | surprised | sad | angry, `pose` idle | wave | point | cheer | shrug,
+  `say` a speech bubble (short).
+- Use it for explainers and onboarding; leave it out for dense technical diagrams.
+
+## Text size and timing
+- Node `"font": 1.4` makes one box's text bigger (0.6–2.5); the box grows with it.
+- Step `"seconds": 4` sets how long a step lasts (otherwise from the length of `say`).
+- `edit` holds box positions and sizes moved by hand in the app; keep it as it is when you rewrite a script.
+
+## Templates
+`list_templates` lists ready-made scripts (web 3-tier, microservices, CI/CD, RAG, login, payments, ERD, agent loop,
+roadmap, incident, tech mindmap, PR diff, session recap, pros/cons). `get_template` returns one: change names and
+labels to fit, then `create_diagram`. Faster and more reliable than starting from nothing.
+
+## Steps (architecture / flow / erd / summary / timeline / mindmap / diff)
 
 The diagram builds up one step at a time; the viewer can step through it (HTML) or watch it (video).
 ```json

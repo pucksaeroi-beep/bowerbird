@@ -1,0 +1,120 @@
+{
+  "title": "PR #42: เพิ่ม cache และแยก auth",
+  "theme": "light",
+  "scenes": [
+    {
+      "title": "PR นี้เปลี่ยนอะไร",
+      "diagram": {
+        "type": "diff",
+        "before": {
+          "type": "architecture",
+          "nodes": [
+            {
+              "id": "web",
+              "label": "เว็บ",
+              "asset": "react"
+            },
+            {
+              "id": "api",
+              "label": "API",
+              "asset": "go"
+            },
+            {
+              "id": "auth",
+              "label": "Auth ในตัว API",
+              "sub": "ตรวจ session ทุกคำขอ"
+            },
+            {
+              "id": "db",
+              "label": "Postgres",
+              "asset": "postgres"
+            }
+          ],
+          "edges": [
+            "web -> api: REST",
+            "api -> auth",
+            "api -> db: SQL"
+          ]
+        },
+        "after": {
+          "type": "architecture",
+          "nodes": [
+            {
+              "id": "web",
+              "label": "เว็บ",
+              "asset": "react"
+            },
+            {
+              "id": "api",
+              "label": "API",
+              "asset": "go",
+              "sub": "อ่านจาก cache ก่อน"
+            },
+            {
+              "id": "authsvc",
+              "label": "Auth service",
+              "asset": "lock"
+            },
+            {
+              "id": "cache",
+              "label": "Redis cache",
+              "asset": "redis"
+            },
+            {
+              "id": "db",
+              "label": "Postgres",
+              "asset": "postgres"
+            }
+          ],
+          "edges": [
+            "web -> api: REST",
+            "api -> authsvc: gRPC",
+            "api -> cache: get",
+            "api -> db: SQL"
+          ]
+        }
+      },
+      "steps": [
+        {
+          "say": "เดิม: API ตรวจ session เองทุกคำขอ และอ่าน Postgres ทุกครั้ง",
+          "show": [
+            "web",
+            "api",
+            "auth",
+            "db"
+          ],
+          "flow": [
+            "web -> api -> db"
+          ]
+        },
+        {
+          "say": "PR นี้ย้ายการตรวจ auth ออกจาก API",
+          "focus": [
+            "auth"
+          ]
+        },
+        {
+          "say": "แยกเป็น Auth service คุยผ่าน gRPC และเพิ่ม Redis cache",
+          "show": [
+            "authsvc",
+            "cache"
+          ],
+          "focus": [
+            "authsvc",
+            "cache"
+          ]
+        },
+        {
+          "say": "API อ่านจาก cache ก่อน ถ้าไม่มีค่อยไป Postgres",
+          "focus": [
+            "api"
+          ],
+          "flow": [
+            "api -> cache",
+            "api -> db"
+          ]
+        }
+      ]
+    }
+  ]
+}

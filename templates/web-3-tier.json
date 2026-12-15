@@ -1,0 +1,108 @@
+{
+  "title": "เว็บแอป 3 ชั้น",
+  "template": {
+    "type": "architecture",
+    "about": "Classic web app: browser, CDN, load balancer, app servers, cache, database"
+  },
+  "scenes": [
+    {
+      "title": "เว็บแอป 3 ชั้น",
+      "diagram": {
+        "type": "architecture",
+        "groups": [
+          {
+            "id": "app",
+            "label": "App tier",
+            "nodes": [
+              {
+                "id": "app1",
+                "label": "App server",
+                "asset": "nodejs"
+              },
+              {
+                "id": "app2",
+                "label": "App server",
+                "asset": "nodejs"
+              }
+            ]
+          },
+          {
+            "id": "data",
+            "label": "Data tier",
+            "nodes": [
+              {
+                "id": "cache",
+                "label": "Cache",
+                "asset": "redis"
+              },
+              {
+                "id": "db",
+                "label": "Database",
+                "asset": "postgres"
+              }
+            ]
+          }
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "label": "ผู้ใช้",
+            "asset": "user"
+          },
+          {
+            "id": "cdn",
+            "label": "CDN",
+            "asset": "cloudflare"
+          },
+          {
+            "id": "lb",
+            "label": "Load balancer",
+            "asset": "load-balancer"
+          }
+        ],
+        "edges": [
+          "user -> cdn: HTTPS",
+          "cdn -> lb",
+          "lb -> app1",
+          "lb -> app2",
+          "app1 -> cache",
+          "app2 -> cache",
+          "app1 -> db: SQL",
+          "app2 -> db: SQL"
+        ]
+      },
+      "steps": [
+        {
+          "say": "ผู้ใช้เข้าเว็บผ่าน CDN",
+          "show": [
+            "user",
+            "cdn"
+          ],
+          "flow": [
+            "user -> cdn"
+          ]
+        },
+        {
+          "say": "Load balancer กระจายคำขอไปหลายเครื่อง",
+          "show": [
+            "lb",
+            "app"
+          ],
+          "flow": [
+            "cdn -> lb -> app1"
+          ]
+        },
+        {
+          "say": "อ่าน cache ก่อน ถ้าไม่มีค่อยถามฐานข้อมูล",
+          "show": [
+            "data"
+          ],
+          "flow": [
+            "app1 -> cache",
+            "app1 -> db"
+          ]
+        }
+      ]
+    }
+  ]
+}

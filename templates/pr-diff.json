@@ -1,0 +1,51 @@
+{
+  "title": "PR นี้เปลี่ยนอะไร",
+  "template": {
+    "type": "diff",
+    "about": "before/after of a system; Bowerbird marks added, removed and changed"
+  },
+  "scenes": [
+    {
+      "title": "ก่อน / หลัง PR",
+      "diagram": {
+        "type": "diff",
+        "before": {
+          "type": "architecture",
+          "nodes": [
+            "web",
+            "api",
+            "db"
+          ],
+          "edges": [
+            "web -> api",
+            "api -> db"
+          ]
+        },
+        "after": {
+          "type": "architecture",
+          "nodes": [
+            "web",
+            "api",
+            {
+              "id": "queue",
+              "label": "queue",
+              "asset": "queue"
+            },
+            {
+              "id": "worker",
+              "label": "worker",
+              "asset": "worker"
+            },
+            "db"
+          ],
+          "edges": [
+            "web -> api",
+            "api -> queue",
+            "queue -> worker",
+            "worker -> db"
+          ]
+        }
+      }
+    }
+  ]
+}

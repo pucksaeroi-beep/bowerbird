@@ -1,0 +1,52 @@
+{
+  "title": "ERD ระบบจองห้อง",
+  "template": {
+    "type": "erd",
+    "about": "users, rooms, bookings, invitations"
+  },
+  "scenes": [
+    {
+      "title": "ฐานข้อมูลระบบจองห้องประชุม",
+      "diagram": {
+        "type": "erd",
+        "tables": [
+          {
+            "id": "users",
+            "columns": [
+              "id uuid pk",
+              "name text",
+              "email text"
+            ]
+          },
+          {
+            "id": "rooms",
+            "columns": [
+              "id uuid pk",
+              "name text",
+              "seats int"
+            ]
+          },
+          {
+            "id": "bookings",
+            "columns": [
+              "id uuid pk",
+              "room_id uuid fk -> rooms.id",
+              "user_id uuid fk -> users.id",
+              "starts_at timestamptz",
+              "ends_at timestamptz"
+            ]
+          },
+          {
+            "id": "invitations",
+            "columns": [
+              "id uuid pk",
+              "booking_id uuid fk -> bookings.id",
+              "user_id uuid fk -> users.id",
+              "status text"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

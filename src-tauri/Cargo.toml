@@ -1,6 +1,6 @@
 [package]
 name = "bowerbird"
-version = "0.2.0"
+version = "0.4.0"
 description = "Cheap models draw animated explainers"
 license = "MIT"
 edition = "2021"

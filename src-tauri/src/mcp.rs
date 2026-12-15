@@ -74,10 +74,11 @@ async fn dispatch(core: &Arc<Core>, req: &Value) -> Option<Value> {
 }
 
 const INSTRUCTIONS: &str = "Bowerbird draws animated technical diagrams — architecture, logic flows, sequence diagrams, \
-database ERDs and code walkthroughs — that play step by step, and exports them as an HTML page (click through the steps, or \
+database ERDs, code walkthroughs, text summaries, timelines/roadmaps, mindmaps and before/after diffs — that play step by step, and exports them as an HTML page (click through the steps, or \
 autoplay), MP4/GIF video, PNG or SVG. You give only the structure (boxes, groups, edges, steps); Bowerbird lays it out with \
 ELK, adds logos and animates it with Remotion. Workflow: 1) read what you need (code, docs, or a Claude Code session via \
-read_session); 2) call diagram_guide once for the format; 3) create_diagram — it returns a preview image of every step, so \
+read_session); 2) call diagram_guide once for the format, and list_templates / get_template for a ready-made script to start \
+from; 3) create_diagram — it returns a preview image of every step, so \
 look at it and call create_diagram again with the same id to fix things; 4) export (steps | html | mp4 | gif | png | svg). \
 Older mode: create_animation turns a plain description into a cartoon-style explainer video (Haiku writes it).";
 
@@ -91,15 +92,16 @@ fn tools() -> Vec<Value> {
         "type": "object",
         "properties": {
             "title": { "type": "string" },
-            "diagram": { "type": "object", "description": "{type: architecture|flow|sequence|erd|code, ...} — see diagram_guide" },
-            "steps": { "type": "array", "items": { "type": "object" }, "description": "[{say, show, flow, focus, note, zoom}] or for code [{title, say, lines, vars}]" }
+            "diagram": { "type": "object", "description": "{type: architecture|flow|sequence|erd|code|summary|timeline|mindmap|diff, animate: {enter, focus, packet, edges}, ...} — see diagram_guide" },
+            "mascot": { "type": ["string", "object"], "description": "Optional presenter character: pip|nova|bolt|mo|bowie|hoot, or {who, side, color}" },
+            "steps": { "type": "array", "items": { "type": "object" }, "description": "[{say, show, flow, focus, note, zoom, seconds, mascot: {mood, pose, say}}] or for code [{title, say, lines, vars}]" }
         },
         "required": ["diagram"]
     });
     vec![
         tool(
             "diagram_guide",
-            "How to describe a diagram for create_diagram: the 5 diagram types (architecture, flow, sequence, erd, code), steps, and the logo/icon catalog. Read it once before your first create_diagram.",
+            "How to describe a diagram for create_diagram: the diagram types (architecture, flow, sequence, erd, code, summary = a page of readable text, timeline = roadmap / history, mindmap, diff = before/after), steps, animation presets, the mascot presenter, and the logo/icon catalog. Read it once before your first create_diagram.",
             json!({}),
             &[],
         ),
@@ -124,6 +126,13 @@ Pass id to replace an existing diagram with a new version.",
             json!({ "query": { "type": "string" } }),
             &[],
         ),
+        tool(
+            "list_templates",
+            "Ready-made diagram scripts (web 3-tier, microservices, CI/CD, RAG, login flow, payment sequence, ERD, agent loop, roadmap, incident timeline, tech mindmap, PR diff, session recap, pros/cons). Pick one, get_template, change the names, then create_diagram.",
+            json!({}),
+            &[],
+        ),
+        tool("get_template", "The JSON script of a template from list_templates, to edit and pass to create_diagram.", json!({ "name": { "type": "string" } }), &["name"]),
         tool(
             "read_session",
             "Read a Claude Code session transcript as short text (user requests, Claude's replies, tool calls and files), to summarise or diagram it. Without id: lists recent sessions.",
@@ -276,6 +285,12 @@ async fn call(core: &Arc<Core>, name: &str, a: &Value) -> Result<Vec<Value>> {
             let q = a.get("query").and_then(Value::as_str).unwrap_or("");
             let found = crate::diagram::search_assets(q);
             Ok(vec![text(if found.is_empty() { format!("Nothing matches \"{q}\". Categories: database, messaging, cloud, devops, language, framework, ai, saas, generic.") } else { found.join(", ") })])
+        }
+        "list_templates" => Ok(vec![text(format!("Templates (name · type · title — what it shows):\n{}", crate::templates::list()))]),
+        "get_template" => {
+            let n = string(a, "name")?;
+            let v = crate::templates::get(n).ok_or_else(|| anyhow!("no template \"{n}\"; list_templates shows them"))?;
+            Ok(vec![text(serde_json::to_string_pretty(&v)?)])
         }
         "read_session" => match a.get("id").and_then(Value::as_str).filter(|s| !s.trim().is_empty()) {
             None => Ok(vec![text(format!("Recent Claude Code sessions (id · folder · first request):\n{}", crate::session::recent(15)))]),

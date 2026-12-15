@@ -2,12 +2,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Player, type PlayerRef } from '@remotion/player';
 import {
   Plus, Settings as Cog, Film, Image as ImageIcon, Code2, FileVideo, Sparkles, Send, Undo2, Trash2, FolderOpen, X, Copy, Check,
-  Clock, Coins, Wand2, CircleAlert, LoaderCircle, Play, Footprints, PenTool, ChevronLeft, ChevronRight, Network,
+  Clock, Coins, Wand2, CircleAlert, LoaderCircle, Play, Footprints, PenTool, ChevronLeft, ChevronRight, Network, MousePointer2, LayoutTemplate,
 } from 'lucide-react';
 import { Movie } from '../scene/Movie';
 import { normalize } from '../scene/normalize';
 import { prepare } from '../diagram/prepare';
 import { api, listen, EXAMPLES, DIAGRAM_EXAMPLES, type Project, type Summary, type Settings, type Info, type Job, type Version } from './api';
+import { Editor, canEdit } from './Editor';
+import { TimelinePanel } from './Timeline';
+import { Library, TemplateGrid } from './Library';
+import { scriptOf } from './templates';
+import { scenesOf } from '../diagram/edit';
 
 const THB = 35;
 const money = (usd: number) => (usd <= 0 ? 'ฟรี' : `$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(3)} (~฿${(usd * THB).toFixed(2)})`);
@@ -197,6 +202,8 @@ function Hero({ p, busy, run, onExample, info }: { p: Project | null; busy: Job 
           {(o.mode === 'movie' ? MOVIE_IDEAS : IDEAS).map((i) => <button key={i} onClick={() => setText(i)}><Sparkles size={13} /> {i}</button>)}
         </div>
         <div className="examples">
+          <div className="label"><LayoutTemplate size={13} /> เริ่มจากเทมเพลตสำเร็จรูป (แก้ชื่อแล้วใช้ได้เลย ไม่เสียค่า AI)</div>
+          <TemplateGrid onPick={(t) => onExample({ title: t.title, script: scriptOf(t) })} />
           <div className="label">หรือเปิดตัวอย่างไดอะแกรม</div>
           <div className="exgrid">
             {DIAGRAM_EXAMPLES.map((ex) => (
@@ -249,11 +256,18 @@ function Studio({ p, setP, busy, run, exportAs, refresh, toast }: {
     pl.seekTo(from);
     pl.play();
   };
-  const [tab, setTab] = useState<'chat' | 'json'>('chat');
+  const [tab, setTab] = useState<'chat' | 'json' | 'library'>('chat');
   const [title, setTitle] = useState(p.title);
+  const [editing, setEditing] = useState(false);
+  const [jsonFind, setJsonFind] = useState('');
+  const pickIcon = useRef<((name: string) => void) | null>(null);
+  const saveScript = async (next: any, note: string) => {
+    try { setP(await api.setScript(p.id, JSON.stringify(next), note)); } catch (e) { toast({ text: String(e), error: true }); }
+  };
+  const seek = (f: number) => { player.current?.pause(); player.current?.seekTo(Math.max(0, Math.min(m.total - 1, f))); setFrame(f); };
   const writing = busy(p.id, 'write');
   const rendering = busy(p.id, 'render');
-  useEffect(() => setTitle(p.title), [p.title]);
+  useEffect(() => { setTitle(p.title); }, [p.title]);
   useEffect(() => {
     const pl = player.current;
     if (!pl) return;
@@ -274,13 +288,16 @@ function Studio({ p, setP, busy, run, exportAs, refresh, toast }: {
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setArea({ w: e.contentRect.width, h: e.contentRect.height }));
+    const ro = new ResizeObserver(([e]) => { if (e.contentRect.width > 0) setArea({ w: e.contentRect.width, h: e.contentRect.height }); });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [editing]);
   const k = Math.min(area.w / m.W, area.h / m.H);
   const box = { w: Math.floor(m.W * k), h: Math.floor(m.H * k) };
   const scene = m.scenes.findIndex((s) => frame >= s.start && frame < s.start + s.dur);
+  const si = Math.max(0, scene);
+  const editable = canEdit(scenesOf(v.script)[si]);
+  const dEl = m.scenes[si]?.els.find((e) => e.type === 'diagram');
 
   return (
     <div className="studio">
@@ -291,6 +308,12 @@ function Studio({ p, setP, busy, run, exportAs, refresh, toast }: {
           }} />
           <span className="facts">{m.W}×{m.H} · {(m.total / 30).toFixed(1)} วิ · {m.scenes.length} ฉาก</span>
           <div className="spacer" data-tauri-drag-region />
+          {isDiagram && (
+            <button className={`editbtn ${editing ? 'on' : ''}`} disabled={!editable && !editing} onClick={() => { player.current?.pause(); setEditing(!editing); }}
+              title={editable ? 'ลากย้ายกล่อง ปรับขนาด แก้ชื่อ ไอคอน สี และขนาดตัวอักษรของฉากนี้' : 'ฉาก sequence และโค้ดจัดวางเองทั้งหมด แก้ภาพไม่ได้'}>
+              <MousePointer2 size={15} /> {editing ? 'กำลังแก้ภาพ' : 'แก้ภาพ'}
+            </button>
+          )}
           {rendering ? (
             <div className="rendering"><LoaderCircle size={15} className="spin" /> {rendering.stage} {rendering.progress ? `${Math.round(rendering.progress * 100)}%` : ''}
               <div className="bar"><div style={{ width: `${(rendering.progress ?? 0) * 100}%` }} /></div></div>
@@ -305,6 +328,11 @@ function Studio({ p, setP, busy, run, exportAs, refresh, toast }: {
             </div>
           )}
         </div>
+        {editing && editable ? (
+          <Editor key={`${si}:${p.current}`} script={v.script} si={si} theme={m.theme} accent={m.accent} frameAspect={dEl ? dEl.w / dEl.h : m.W / m.H} pickIcon={pickIcon}
+            close={() => setEditing(false)}
+            save={async (next) => { await saveScript(next, `แก้ภาพฉาก ${si + 1}`); setEditing(false); }} />
+        ) : (<>
         <div className="playerwrap" ref={wrap}>
           <div className="playerbox" style={{ width: box.w, height: box.h }}>
             <Player
@@ -332,15 +360,8 @@ function Studio({ p, setP, busy, run, exportAs, refresh, toast }: {
             <button onClick={() => goStep(frame >= m.stops[stepIndex] - 1 ? stepIndex + 1 : stepIndex)} disabled={stepIndex >= m.stops.length - 1 && frame >= m.stops[m.stops.length - 1] - 1} title="ขั้นถัดไป"><ChevronRight size={15} /></button>
           </div>
         )}
-        <div className="scenes">
-          {m.scenes.map((s, i) => (
-            <button key={i} className={i === scene ? 'on' : ''} onClick={() => { player.current?.seekTo(s.start); player.current?.play(); }}>
-              <span className="n">{i + 1}</span>
-              <span className="st">{(s.title || s.captions[0]?.text || s.els.find((e) => e.type === 'title')?.p.text || 'ฉาก').replace(/\*\*/g, '')}</span>
-              <span className="d">{(s.dur / 30).toFixed(1)}s</span>
-            </button>
-          ))}
-        </div>
+        </>)}
+        <TimelinePanel m={m} script={v.script} frame={frame} seek={seek} save={saveScript} showJson={(needle) => { setJsonFind(needle); setTab('json'); }} />
         {(m.warnings.length > 0 || v.warnings.length > 0) && (
           <div className="warnings"><CircleAlert size={14} /> {[...v.warnings, ...m.warnings].slice(0, 3).join(' · ')}</div>
         )}
@@ -349,6 +370,7 @@ function Studio({ p, setP, busy, run, exportAs, refresh, toast }: {
       <section className="panel">
         <div className="tabs">
           <button className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>สั่งแก้</button>
+          <button className={tab === 'library' ? 'on' : ''} onClick={() => setTab('library')}>คลัง</button>
           <button className={tab === 'json' ? 'on' : ''} onClick={() => setTab('json')}>บท (JSON)</button>
           <div className="spacer" />
           <button className="icon" title="ลบงานนี้" onClick={async () => {
@@ -358,8 +380,14 @@ function Studio({ p, setP, busy, run, exportAs, refresh, toast }: {
         </div>
         {tab === 'chat' ? (
           <Chat p={p} setP={setP} writing={writing} run={run} />
+        ) : tab === 'library' ? (
+          <Library script={v.script} si={si} apply={saveScript} pickIcon={pickIcon} toast={toast} newFrom={async (s) => {
+            const np = await api.newProject();
+            setP(await api.setScript(np.id, JSON.stringify(s), 'เริ่มจากเทมเพลต'));
+            refresh();
+          }} />
         ) : (
-          <JsonEditor p={p} setP={setP} toast={toast} />
+          <JsonEditor p={p} setP={setP} toast={toast} find={jsonFind} />
         )}
       </section>
     </div>
@@ -369,7 +397,7 @@ function Studio({ p, setP, busy, run, exportAs, refresh, toast }: {
 function Chat({ p, setP, writing, run }: { p: Project; setP: (p: Project) => void; writing: Job | null; run: (prompt: string, o: any, id: string | null) => Promise<void> }) {
   const [text, setText] = useState('');
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [p.versions.length, writing]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [p.versions.length, writing]);
   const total = p.versions.reduce((a, v) => a + v.cost_usd, 0);
   const go = async () => {
     if (!text.trim() || writing) return;
@@ -416,18 +444,31 @@ function Turn({ v, i, on, pick }: { v: Version; i: number; on: boolean; pick: ()
   );
 }
 
-function JsonEditor({ p, setP, toast }: { p: Project; setP: (p: Project) => void; toast: (t: { text: string; error?: boolean }) => void }) {
+function JsonEditor({ p, setP, toast, find }: { p: Project; setP: (p: Project) => void; toast: (t: { text: string; error?: boolean }) => void; find?: string }) {
   const pretty = useMemo(() => JSON.stringify(p.versions[p.current].script, null, 2), [p]);
   const [text, setText] = useState(pretty);
+  const area = useRef<HTMLTextAreaElement>(null);
+  // "ดูใน JSON" from the timeline: select that text and scroll to it
+  useEffect(() => {
+    const el = area.current;
+    if (!el || !find) return;
+    const needle = JSON.stringify(find).slice(1, -1);
+    const i = el.value.indexOf(needle);
+    if (i < 0) return;
+    el.focus();
+    el.setSelectionRange(i, i + needle.length);
+    const line = el.value.slice(0, i).split('\n').length;
+    el.scrollTop = Math.max(0, line * 18.6 - el.clientHeight / 3);
+  }, [find, pretty]);
   const [report, setReport] = useState<{ errors: string[]; warnings: string[] } | null>(null);
-  useEffect(() => setText(pretty), [pretty]);
+  useEffect(() => { setText(pretty); }, [pretty]);
   useEffect(() => {
     const t = setTimeout(() => api.check(text).then(setReport), 300);
     return () => clearTimeout(t);
   }, [text]);
   return (
     <div className="json">
-      <textarea spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea ref={area} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="jsonbar">
         {report?.errors.length ? <span className="bad"><CircleAlert size={13} /> {report.errors[0]}{report.errors.length > 1 ? ` (+${report.errors.length - 1})` : ''}</span>
           : <span className="good"><Check size={13} /> บทถูกต้อง{report?.warnings.length ? ` · ${report.warnings.length} คำเตือน` : ''}</span>}

@@ -1,0 +1,38 @@
+{
+  "title": "ข้อดี / ข้อเสีย",
+  "template": {
+    "type": "summary",
+    "about": "two columns comparing options"
+  },
+  "scenes": [
+    {
+      "title": "เลือก A หรือ B",
+      "diagram": {
+        "type": "summary",
+        "columns": 2,
+        "items": [
+          {
+            "title": "ตัวเลือก A",
+            "points": [
+              "ข้อดี: เร็ว",
+              "ข้อดี: ถูก",
+              "ข้อเสีย: ขยายยาก"
+            ],
+            "asset": "like",
+            "color": "green"
+          },
+          {
+            "title": "ตัวเลือก B",
+            "points": [
+              "ข้อดี: ขยายได้",
+              "ข้อเสีย: ตั้งค่ายาก",
+              "ข้อเสีย: แพงกว่า"
+            ],
+            "asset": "balance",
+            "color": "orange"
+          }
+        ]
+      }
+    }
+  ]
+}

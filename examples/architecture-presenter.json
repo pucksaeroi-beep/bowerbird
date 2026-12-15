@@ -1,0 +1,27 @@
+{
+  "title": "ส่งอีเมลยืนยันแบบ async",
+  "theme": "light",
+  "scenes": [
+    {
+      "title": "อีเมลยืนยันไม่ทำให้หน้าเว็บช้า",
+      "mascot": { "who": "hoot", "side": "left" },
+      "diagram": {
+        "type": "architecture",
+        "animate": { "enter": "rise", "focus": "pulse", "packet": "mail", "edges": "flow" },
+        "nodes": [
+          { "id": "app", "label": "แอป", "asset": "smartphone" },
+          { "id": "api", "label": "API", "asset": "nodejs" },
+          { "id": "q", "label": "คิว", "asset": "rabbitmq" },
+          { "id": "worker", "label": "Worker", "asset": "cpu" },
+          { "id": "mail", "label": "อีเมล", "asset": "mail" }
+        ],
+        "edges": ["app -> api: สมัคร", "api -> q: งานส่งเมล", "q -> worker", "worker -> mail: SMTP"]
+      },
+      "steps": [
+        { "say": "ผู้ใช้สมัครผ่านแอป", "show": ["app", "api"], "flow": ["app -> api"] },
+        { "say": "API ไม่ส่งอีเมลเอง แค่ฝากงานไว้ในคิวแล้วตอบทันที", "show": ["q"], "flow": ["api -> q"], "focus": ["q"], "mascot": { "mood": "thinking", "pose": "point", "say": "ตรงนี้แหละที่ทำให้เร็ว!" } },
+        { "say": "Worker หยิบงานจากคิวไปส่งอีเมลทีหลัง", "show": ["worker", "mail"], "flow": ["q -> worker -> mail"] }
+      ]
+    }
+  ]
+}

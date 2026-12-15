@@ -12,6 +12,7 @@ pub struct Asset {
     pub name: String,
     pub cat: String,
     pub aliases: Vec<String>,
+    pub icon: String,
 }
 
 pub fn assets() -> &'static Vec<Asset> {
@@ -23,6 +24,7 @@ pub fn assets() -> &'static Vec<Asset> {
                 name: s(a.get("name")),
                 cat: s(a.get("cat")),
                 aliases: a.get("aliases").and_then(Value::as_array).map(|x| x.iter().map(|y| s(Some(y))).collect()).unwrap_or_default(),
+                icon: s(a.get("icon")),
             })
             .collect()
     })
@@ -44,6 +46,10 @@ fn index() -> &'static HashMap<String, String> {
                 m.entry(key(n)).or_insert_with(|| a.name.clone());
                 m.entry(flat(n)).or_insert_with(|| a.name.clone());
             }
+        }
+        // the icon a generic asset draws ("mail" → email) is a name too, after every real name
+        for a in assets().iter().filter(|a| !a.icon.is_empty()) {
+            m.entry(key(&a.icon)).or_insert_with(|| a.name.clone());
         }
         m
     })
@@ -151,11 +157,63 @@ const TYPES: &[(&str, &str)] = &[
     ("activity", "flow"), ("sequence", "sequence"), ("sequence-diagram", "sequence"), ("sequencediagram", "sequence"),
     ("interaction", "sequence"), ("erd", "erd"), ("er", "erd"), ("database", "erd"), ("db", "erd"), ("schema", "erd"),
     ("er-diagram", "erd"), ("erdiagram", "erd"), ("tables", "erd"), ("code", "code"), ("code-walkthrough", "code"),
-    ("walkthrough", "code"), ("snippet", "code"),
+    ("walkthrough", "code"), ("snippet", "code"), ("summary", "summary"), ("text", "summary"), ("slide", "summary"),
+    ("points", "summary"), ("bullets", "summary"), ("cards", "summary"), ("list", "summary"), ("recap", "summary"),
+    ("tldr", "summary"), ("key-points", "summary"), ("keypoints", "summary"), ("highlights", "summary"), ("page", "summary"),
+    ("สรุป", "summary"), ("timeline", "timeline"), ("roadmap", "timeline"), ("milestones", "timeline"), ("history", "timeline"),
+    ("events", "timeline"), ("changelog", "timeline"), ("chronology", "timeline"), ("plan", "timeline"), ("ไทม์ไลน์", "timeline"),
+    ("mindmap", "mindmap"), ("mind-map", "mindmap"), ("mind", "mindmap"), ("tree", "mindmap"), ("brainstorm", "mindmap"),
+    ("topics", "mindmap"), ("outline", "mindmap"), ("แผนผังความคิด", "mindmap"),
 ];
+const DIFF_TYPES: &[&str] = &["diff", "compare", "comparison", "before-after", "beforeafter", "change", "changes", "pr", "pull-request", "delta", "เทียบ"];
+pub const ENTERS: &[&str] = &["pop", "fade", "rise", "drop", "zoom", "slide", "flip", "bounce", "wipe", "none"];
+pub const FOCUSES: &[&str] = &["ring", "pulse", "glow", "shake", "bounce", "spotlight"];
+pub const EDGE_STYLES: &[&str] = &["draw", "fade", "flow"];
+pub const MASCOTS: &[&str] = &["pip", "nova", "bolt", "mo", "bowie", "hoot"];
+pub const MOODS: &[&str] = &["neutral", "happy", "excited", "thinking", "surprised", "sad", "angry"];
+const ENTER_ALIASES: &[&str] = &["spring", "fade-in", "fadein", "up", "slide-up", "down", "fall", "grow", "scale", "left", "slide-in", "turn", "jelly", "draw", "reveal", "type", "typewriter", "instant", "cut"];
+const FOCUS_ALIASES: &[&str] = &["outline", "highlight", "beat", "shine", "wiggle", "jiggle", "jump", "spot", "dim"];
+
+fn raw_type(d: &Value) -> String {
+    s(d.get("type").or(d.get("kind"))).to_lowercase().replace(' ', "-")
+}
+
+pub fn is_diff(d: &Value) -> bool {
+    DIFF_TYPES.contains(&raw_type(d).as_str()) || (d.get("before").is_some() && d.get("after").is_some())
+}
+
+/// before + after → one diagram holding everything from both (what Bowerbird draws, with added / removed / changed marks)
+pub fn merge_diff(d: &Value) -> Value {
+    let b = d.get("before").or(d.get("old")).or(d.get("from")).cloned().unwrap_or(Value::Null);
+    let a = d.get("after").or(d.get("new")).or(d.get("to")).cloned().unwrap_or(Value::Null);
+    let key = |v: &Value| match v {
+        Value::String(t) => t.trim().to_lowercase(),
+        _ => s(v.get("id").or(v.get("name")).or(v.get("key")).or(v.get("label")).or(v.get("title"))).trim().to_lowercase(),
+    };
+    let mut out = serde_json::Map::new();
+    let ty = { let t = s(a.get("type").or(b.get("type"))); if t.is_empty() { "architecture".to_string() } else { t } };
+    out.insert("type".into(), Value::String(ty));
+    for field in ["nodes", "groups", "edges", "tables", "relations", "actors", "messages"] {
+        let mut seen = HashSet::new();
+        let mut list = vec![];
+        for v in arr(a.get(field)).into_iter().chain(arr(b.get(field))) {
+            let k = if field == "edges" || field == "relations" || field == "messages" { v.to_string() } else { key(&v) };
+            if seen.insert(k) {
+                list.push(v);
+            }
+        }
+        if !list.is_empty() {
+            out.insert(field.into(), Value::Array(list));
+        }
+    }
+    Value::Object(out)
+}
 
 pub fn diagram_type(d: &Value) -> String {
-    let raw = s(d.get("type").or(d.get("kind"))).to_lowercase().replace(' ', "-");
+    if is_diff(d) {
+        return format!("diff of {}", diagram_type(&merge_diff(d)));
+    }
+    let raw = raw_type(d);
     if let Some((_, t)) = TYPES.iter().find(|(a, _)| *a == raw) {
         return t.to_string();
     }
@@ -165,6 +223,12 @@ pub fn diagram_type(d: &Value) -> String {
         "erd".into()
     } else if d.get("code").is_some() {
         "code".into()
+    } else if d.get("events").is_some() || d.get("milestones").is_some() {
+        "timeline".into()
+    } else if d.get("root").is_some() || d.get("branches").is_some() || d.get("center").is_some() || d.get("topic").is_some() {
+        "mindmap".into()
+    } else if (d.get("items").is_some() || d.get("points").is_some() || d.get("bullets").is_some()) && d.get("edges").is_none() {
+        "summary".into()
     } else {
         "architecture".into()
     }
@@ -177,10 +241,28 @@ pub fn check_scene(n: usize, sc: &Value, r: &mut Report) {
         r.errors.push(format!("{at}: \"diagram\" must be an object"));
         return;
     }
+    check_extras(&at, sc, d, r);
+    if is_diff(d) {
+        for k in ["before", "after"] {
+            if !d.get(k).map(Value::is_object).unwrap_or(false) {
+                r.errors.push(format!("{at}: a diff needs \"before\" and \"after\", each a diagram object (nodes + edges)"));
+                return;
+            }
+        }
+        let mut sc2 = sc.clone();
+        sc2["diagram"] = merge_diff(d);
+        if let Some(st) = d.get("steps") {
+            sc2["diagram"]["steps"] = st.clone();
+        }
+        if let Some(e) = d.get("edit") {
+            sc2["diagram"]["edit"] = e.clone();
+        }
+        return check_scene(n, &sc2, r);
+    }
     let raw = s(d.get("type").or(d.get("kind")));
     let ty = diagram_type(d);
     if !raw.is_empty() && !TYPES.iter().any(|(a, _)| *a == raw.to_lowercase().replace(' ', "-")) {
-        r.warnings.push(format!("{at}: type \"{raw}\" is unknown, {ty} is used (architecture, flow, sequence, erd, code)"));
+        r.warnings.push(format!("{at}: type \"{raw}\" is unknown, {ty} is used (architecture, flow, sequence, erd, code, summary, timeline, mindmap, or diff with before/after)"));
     }
 
     // every id (and label) a step or edge may point at
@@ -245,6 +327,15 @@ pub fn check_scene(n: usize, sc: &Value, r: &mut Report) {
                 }
                 add(&id_of(nd), &label_of(nd), r, "node");
                 check_asset(nd, r, &format!("node \"{}\"", id_of(nd)));
+                // a box holds a short label and one line of detail; paragraphs belong in a summary scene
+                let sub = s(nd.get("sub").or(nd.get("description")).or(nd.get("desc")).or(nd.get("detail")).or(nd.get("body")));
+                let big = nd.get("size").is_some() || nd.get("wide").is_some();
+                if !big && (sub.chars().count() > 90 || label_of(nd).chars().count() > 48) {
+                    r.warnings.push(format!(
+                        "{at}: node \"{}\" has long text; a box shows about 4 short lines, so keep the label short and move the detail to a step \"say\", a \"note\", \"size\": \"l\", or a summary scene",
+                        id_of(nd)
+                    ));
+                }
                 let g = s(nd.get("group").or(nd.get("parent")));
                 if !g.is_empty() && !group_ids.contains(&g.to_lowercase()) {
                     r.warnings.push(format!("{at}: node \"{}\" is in group \"{g}\" which is not declared; it is created", id_of(nd)));
@@ -346,6 +437,102 @@ pub fn check_scene(n: usize, sc: &Value, r: &mut Report) {
             }
             node_count = tables.len();
         }
+        "summary" => {
+            let items = arr(d.get("items").or(d.get("points")).or(d.get("bullets")).or(d.get("cards")).or(d.get("nodes")).or(d.get("sections")));
+            if items.is_empty() {
+                r.errors.push(format!("{at}: \"items\" must be a non-empty array of strings or {{\"title\", \"text\"}}"));
+            }
+            for (i, it) in items.iter().enumerate() {
+                if it.is_string() {
+                    add(&format!("p{}", i + 1), "", r, "item");
+                    continue;
+                }
+                let id = s(it.get("id").or(it.get("key")));
+                let id = if id.trim().is_empty() { format!("p{}", i + 1) } else { id };
+                add(&id, &label_of(it), r, "item");
+                check_asset(it, r, &format!("item \"{id}\""));
+                let text = s(it.get("text").or(it.get("body")).or(it.get("description")).or(it.get("sub")));
+                if text.chars().count() > 420 {
+                    r.warnings.push(format!("{at}: item \"{id}\" is long ({} characters); a card shows about 16 lines, so split it", text.chars().count()));
+                }
+            }
+            if items.len() > 9 {
+                r.warnings.push(format!("{at}: {} items is a lot for one page; split them into two summary scenes", items.len()));
+            }
+            node_count = items.len();
+        }
+        "timeline" => {
+            let events = arr(d.get("events").or(d.get("milestones")).or(d.get("items")).or(d.get("nodes")));
+            if events.is_empty() {
+                r.errors.push(format!("{at}: \"events\" must be a non-empty array of \"date: title\" strings or {{\"date\", \"title\", \"text\", \"status\"}}"));
+            }
+            for (i, ev) in events.iter().enumerate() {
+                if let Some(t) = ev.as_str() {
+                    let title = t.split_once(':').map(|(_, b)| b.trim()).unwrap_or(t);
+                    add(&format!("e{}", i + 1), title, r, "event");
+                    continue;
+                }
+                let id = s(ev.get("id").or(ev.get("key")));
+                let id = if id.trim().is_empty() { format!("e{}", i + 1) } else { id };
+                add(&id, &label_of(ev), r, "event");
+                check_asset(ev, r, &format!("event \"{id}\""));
+                let st = s(ev.get("status").or(ev.get("state"))).to_lowercase();
+                if !st.is_empty() && !["done", "complete", "completed", "shipped", "past", "now", "current", "doing", "in-progress", "in progress", "active", "wip", "next", "todo", "planned", "future", "later", "soon", "เสร็จ", "กำลังทำ", "ต่อไป", "แผน"].contains(&st.as_str()) {
+                    r.warnings.push(format!("{at}: event \"{id}\": status \"{st}\" is not done / now / next"));
+                }
+            }
+            if events.len() > 12 {
+                r.warnings.push(format!("{at}: {} events is a lot for one timeline; split it into two scenes", events.len()));
+            }
+            node_count = events.len().min(18);
+        }
+        "mindmap" => {
+            fn topic(v: &Value, level: usize, path: &str, out: &mut Vec<(String, String, Value)>) {
+                let v = match v {
+                    Value::String(t) => serde_json::json!({ "label": t }),
+                    Value::Number(x) => serde_json::json!({ "label": x.to_string() }),
+                    Value::Object(_) => v.clone(),
+                    _ => return,
+                };
+                let label = s(v.get("label").or(v.get("title")).or(v.get("name")).or(v.get("text")).or(v.get("topic")));
+                let id = s(v.get("id").or(v.get("key")));
+                let id = if !id.trim().is_empty() { id } else if level == 0 { "root".into() } else if !label.trim().is_empty() { label.trim().to_lowercase().split_whitespace().collect::<Vec<_>>().join("_") } else { path.to_string() };
+                out.push((id, label, v.clone()));
+                for (i, c) in arr(v.get("children").or(v.get("branches")).or(v.get("items")).or(v.get("nodes")).or(v.get("topics"))).iter().enumerate() {
+                    topic(c, level + 1, &format!("{path}_{}", i + 1), out);
+                }
+            }
+            let mut topics = vec![];
+            let flat = arr(d.get("nodes")).iter().any(|x| x.get("parent").is_some());
+            if flat {
+                for x in arr(d.get("nodes")) {
+                    let id = id_of(&x);
+                    topics.push((id, label_of(&x), x));
+                }
+            } else {
+                let rt = d.get("root").or(d.get("center")).or(d.get("topic")).or(d.get("title")).cloned().unwrap_or(Value::String("Topic".into()));
+                let mut root = if rt.is_object() { rt } else { serde_json::json!({ "label": s(Some(&rt)) }) };
+                let mut kids = arr(root.get("children"));
+                kids.extend(arr(d.get("branches").or(d.get("children")).or(d.get("items")).or(d.get("nodes"))));
+                root["children"] = Value::Array(kids);
+                topic(&root, 0, "r", &mut topics);
+            }
+            let mut seen = HashSet::new();
+            for (id, label, v) in &topics {
+                let id = if seen.insert(id.to_lowercase()) { id.clone() } else { format!("{id}_dup") };
+                add(&id, label, r, "topic");
+                if v.is_object() {
+                    check_asset(v, r, &format!("topic \"{id}\""));
+                }
+            }
+            if topics.len() <= 1 {
+                r.errors.push(format!("{at}: a mindmap needs \"root\" and \"branches\" (each a string or {{\"label\", \"children\": [...]}})"));
+            }
+            if topics.len() > 32 {
+                r.warnings.push(format!("{at}: {} topics is a lot for one mindmap; split a branch into its own scene", topics.len()));
+            }
+            node_count = topics.len().min(18);
+        }
         "code" => {
             let code = s(d.get("code").or(d.get("source")));
             if code.trim().is_empty() {
@@ -404,9 +591,82 @@ pub fn check_scene(n: usize, sc: &Value, r: &mut Report) {
     }
 }
 
+fn check_extras(at: &str, sc: &Value, d: &Value, r: &mut Report) {
+    // animate: {"enter", "focus", "packet", "edges"} or a single enter word
+    let anim = d.get("animate").or(d.get("animation")).or(d.get("motion"));
+    let pick = |v: Option<&Value>, ok: &[&str], alias: &[&str], what: &str, r: &mut Report| {
+        let w = s(v).to_lowercase();
+        if !w.is_empty() && !ok.contains(&w.as_str()) && !alias.contains(&w.as_str()) {
+            r.warnings.push(format!("{at}: animate {what} \"{w}\" is unknown; use one of {}", ok.join(", ")));
+        }
+    };
+    match anim {
+        Some(Value::String(_)) => pick(anim, ENTERS, ENTER_ALIASES, "enter", r),
+        Some(a @ Value::Object(_)) => {
+            pick(a.get("enter").or(a.get("in")).or(a.get("appear")), ENTERS, ENTER_ALIASES, "enter", r);
+            pick(a.get("focus").or(a.get("emphasis")).or(a.get("highlight")), FOCUSES, FOCUS_ALIASES, "focus", r);
+            pick(a.get("edges").or(a.get("edge")).or(a.get("lines")), EDGE_STYLES, &["marching", "ants", "live"], "edges", r);
+            let p = s(a.get("packet").or(a.get("packets")).or(a.get("token")));
+            if !p.is_empty() && !["dot", "comet", "pulse"].contains(&p.to_lowercase().as_str()) && resolve_asset(&p).is_none() {
+                r.warnings.push(format!("{at}: animate packet \"{p}\" is not dot / comet / pulse or an asset name"));
+            }
+        }
+        Some(_) => r.warnings.push(format!("{at}: \"animate\" must be an object {{\"enter\", \"focus\", \"packet\", \"edges\"}}")),
+        None => {}
+    }
+    // mascot presenter on the scene
+    if let Some(m) = sc.get("mascot").or(sc.get("presenter")).or(d.get("mascot")) {
+        let who = match m { Value::String(t) => t.clone(), _ => s(m.get("who").or(m.get("name")).or(m.get("character"))) };
+        if !who.is_empty() && !MASCOTS.contains(&who.to_lowercase().as_str()) {
+            r.warnings.push(format!("{at}: mascot \"{who}\" is unknown; use one of {} (bowie is used)", MASCOTS.join(", ")));
+        }
+        let side = s(m.get("side"));
+        if !side.is_empty() && side != "left" && side != "right" {
+            r.warnings.push(format!("{at}: mascot side must be left or right"));
+        }
+    }
+    for (k, st) in arr(sc.get("steps").or(d.get("steps"))).iter().enumerate() {
+        if let Some(sec) = st.get("seconds").or(st.get("duration")) {
+            if !sec.as_f64().map(|x| x > 0.0 && x <= 60.0).unwrap_or(false) {
+                r.errors.push(format!("{at}: step {}: \"seconds\" must be a number between 0 and 60", k + 1));
+            }
+        }
+        if let Some(m) = st.get("mascot") {
+            let mood = match m { Value::String(t) => t.clone(), _ => s(m.get("mood")) };
+            if !mood.is_empty() && !MOODS.contains(&mood.to_lowercase().as_str()) {
+                r.warnings.push(format!("{at}: step {}: mascot mood \"{mood}\" is unknown; use one of {}", k + 1, MOODS.join(", ")));
+            }
+        }
+    }
+    // edit: manual positions from the editor, {"id": {"x", "y", "w", "h", "font"}}
+    if let Some(e) = d.get("edit").or(d.get("edits")) {
+        match e.as_object() {
+            None => r.errors.push(format!("{at}: \"edit\" must be an object of {{\"id\": {{\"x\", \"y\", \"w\", \"h\", \"font\"}}}}")),
+            Some(o) => {
+                for (id, v) in o {
+                    for (k, x) in v.as_object().into_iter().flatten() {
+                        if ["x", "y", "w", "h", "font"].contains(&k.as_str()) && !x.is_number() {
+                            r.errors.push(format!("{at}: edit \"{id}\".{k} must be a number"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// "architecture: 6 nodes, 6 edges, 5 steps"
 pub fn outline(sc: &Value) -> String {
     let d = &sc["diagram"];
+    if is_diff(d) {
+        let m = merge_diff(d);
+        let count = |v: &Value, k: &str| arr(v.get(k)).len();
+        let steps = arr(sc.get("steps").or(d.get("steps"))).len();
+        return format!(
+            "diff: before {} nodes, after {} nodes ({} in all), {steps} steps",
+            count(&d["before"], "nodes"), count(&d["after"], "nodes"), count(&m, "nodes")
+        );
+    }
     let ty = diagram_type(d);
     let steps = arr(sc.get("steps").or(d.get("steps"))).len();
     let count = |k: &[&str]| k.iter().map(|x| arr(d.get(*x)).len()).max().unwrap_or(0);
@@ -414,6 +674,9 @@ pub fn outline(sc: &Value) -> String {
         "sequence" => format!("{} actors, {} messages", count(&["actors", "participants"]), count(&["messages"])),
         "erd" => format!("{} tables, {} relations", count(&["tables", "entities"]), count(&["relations", "relationships"])),
         "code" => format!("{} lines", s(d.get("code")).lines().count()),
+        "summary" => format!("{} items", count(&["items", "points", "bullets", "cards", "nodes"])),
+        "timeline" => format!("{} events", count(&["events", "milestones", "items", "nodes"])),
+        "mindmap" => format!("{} branches", count(&["branches", "children", "items", "nodes"])),
         _ => format!("{} nodes, {} groups, {} edges", count(&["nodes"]), count(&["groups"]), count(&["edges", "links"])),
     };
     format!("{ty}: {body}, {steps} steps")
@@ -456,6 +719,21 @@ mod tests {
     }
 
     #[test]
+    fn summary_and_long_boxes() {
+        let mut r = Report::default();
+        let sc = json!({"diagram": {"type": "สรุป", "items": ["a point", {"title": "Why", "text": "short"}, {"id": "x", "title": "T"}]},
+                        "steps": [{"show": ["p1", "p2"]}, {"show": ["x"], "focus": ["nope"]}]});
+        check_scene(1, &sc, &mut r);
+        assert_eq!(diagram_type(&sc["diagram"]), "summary");
+        assert_eq!(r.errors, vec!["scene 1 (diagram): step 2: focus \"nope\" is not an id in this diagram".to_string()]);
+        assert_eq!(outline(&sc), "summary: 3 items, 2 steps");
+        let mut r = Report::default();
+        let long = "x".repeat(120);
+        check_scene(1, &json!({"diagram": {"nodes": [{"id": "a", "sub": long}, {"id": "b", "sub": long, "size": "l"}]}}), &mut r);
+        assert_eq!(r.warnings.iter().filter(|w| w.contains("long text")).count(), 1, "{:?}", r.warnings);
+    }
+
+    #[test]
     fn sequence_and_erd() {
         let mut r = Report::default();
         check_scene(1, &json!({"diagram": {"actors": ["u", "s"], "messages": ["u -> s: hi", "s --> u: ok", "u -> z: ?"], "blocks": [{"from": 2, "to": 9}]}}), &mut r);
@@ -464,5 +742,48 @@ mod tests {
         let mut r = Report::default();
         check_scene(1, &json!({"diagram": {"tables": [{"id": "users", "columns": ["id pk"]}, {"id": "orders", "columns": ["id pk"]}], "relations": ["users ||--o{ orders : places", "users 1--* order_x"]}}), &mut r);
         assert_eq!(r.errors.len(), 1, "{:?}", r.errors);
+    }
+
+    #[test]
+    fn timeline_mindmap_diff() {
+        let mut r = Report::default();
+        let sc = json!({"diagram": {"type": "roadmap", "events": ["Q1: MVP", {"date": "Q2", "title": "Beta", "status": "now"}, {"id": "ga", "title": "GA", "status": "someday"}]},
+                        "steps": [{"show": ["e1", "Beta"]}, {"focus": ["ga"], "seconds": 3}]});
+        check_scene(1, &sc, &mut r);
+        assert_eq!(diagram_type(&sc["diagram"]), "timeline");
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        assert!(r.warnings.iter().any(|w| w.contains("someday")));
+        assert_eq!(outline(&sc), "timeline: 3 events, 2 steps");
+
+        let mut r = Report::default();
+        let sc = json!({"diagram": {"root": "App", "branches": [{"label": "Front end", "children": ["React"]}, "API"]}, "steps": [{"show": ["root", "front_end", "React"]}, {"focus": ["nope"]}]});
+        check_scene(1, &sc, &mut r);
+        assert_eq!(diagram_type(&sc["diagram"]), "mindmap");
+        assert_eq!(r.errors.len(), 1, "{:?}", r.errors);
+
+        let mut r = Report::default();
+        let sc = json!({"diagram": {"type": "diff", "before": {"nodes": ["a", "b"], "edges": ["a -> b"]}, "after": {"nodes": ["a", "c"], "edges": ["a -> c"]}},
+                        "steps": [{"show": ["a", "b"]}, {"focus": ["c"]}]});
+        check_scene(1, &sc, &mut r);
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        assert_eq!(diagram_type(&sc["diagram"]), "diff of architecture");
+        assert!(outline(&sc).starts_with("diff: before 2 nodes, after 2 nodes (3 in all)"));
+        let mut r = Report::default();
+        check_scene(1, &json!({"diagram": {"type": "diff", "before": {"nodes": ["a"]}}}), &mut r);
+        assert!(r.errors[0].contains("before"));
+    }
+
+    #[test]
+    fn animate_mascot_edit() {
+        let mut r = Report::default();
+        let sc = json!({"mascot": {"who": "gandalf"}, "diagram": {"nodes": ["a", "b"], "edges": ["a -> b"],
+            "animate": {"enter": "rise", "focus": "wobble", "packet": "mail", "edges": "flow"}, "edit": {"a": {"x": "left"}}},
+            "steps": [{"show": ["a"], "seconds": 0, "mascot": {"mood": "sleepy"}}]});
+        check_scene(1, &sc, &mut r);
+        let all = format!("{} {}", r.errors.join(" | "), r.warnings.join(" | "));
+        for w in ["gandalf", "wobble", "sleepy", "seconds", "edit \"a\".x"] {
+            assert!(all.contains(w), "{w} missing in {all}");
+        }
+        assert!(!all.contains("\"rise\"") && !all.contains("\"mail\""), "{all}");
     }
 }

@@ -1,0 +1,71 @@
+{
+  "title": "CI/CD pipeline",
+  "template": {
+    "type": "flow",
+    "about": "commit → test → build → staging → approve → production, with failure path"
+  },
+  "scenes": [
+    {
+      "title": "จาก commit ถึง production",
+      "diagram": {
+        "type": "flow",
+        "direction": "right",
+        "animate": {
+          "enter": "rise",
+          "packet": "rocket"
+        },
+        "nodes": [
+          {
+            "id": "commit",
+            "label": "Push code",
+            "shape": "start"
+          },
+          {
+            "id": "test",
+            "label": "Run tests",
+            "asset": "test"
+          },
+          {
+            "id": "ok",
+            "label": "ผ่าน?",
+            "shape": "decision"
+          },
+          {
+            "id": "build",
+            "label": "Build image",
+            "asset": "docker"
+          },
+          {
+            "id": "stg",
+            "label": "Deploy staging",
+            "asset": "kubernetes"
+          },
+          {
+            "id": "approve",
+            "label": "อนุมัติ?",
+            "shape": "decision"
+          },
+          {
+            "id": "prod",
+            "label": "Production",
+            "shape": "end"
+          },
+          {
+            "id": "fix",
+            "label": "แจ้งเตือนให้แก้",
+            "asset": "alert"
+          }
+        ],
+        "edges": [
+          "commit -> test",
+          "test -> ok",
+          "ok -> build: ใช่",
+          "ok -> fix: ไม่",
+          "build -> stg",
+          "stg -> approve",
+          "approve -> prod: ใช่"
+        ]
+      }
+    }
+  ]
+}

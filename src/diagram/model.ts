@@ -5,10 +5,17 @@
 //     "actors": [...], "messages": ["a -> b: call", "b --> a: reply"],           sequence
 //     "tables": [{ "id", "columns": ["id uuid pk", ...] }], "relations": ["users 1--* orders"],   erd
 //     "code": "...", "lang": "ts",                                                code
-//     "steps": [{ "say", "show", "focus", "flow", "note", "lines", "vars" }] }
+//     "items": ["a point", { "title", "text", "asset" }], "columns": 2,            summary (a page of text)
+//     "events": [{ "date", "title", "text", "asset", "status" }],                 timeline / roadmap
+//     "root": "topic", "branches": [{ "label", "children": [...] }],              mindmap
+//     "before": {...}, "after": {...}  (or "status": "added" on nodes/edges)      diff
+//     "animate": { "enter", "focus", "packet", "edges" },                         ready-made motion presets
+//     "edit": { "<id>": { "x", "y", "w", "h", "font" } },                         moved/resized in the app
+//     "steps": [{ "say", "show", "focus", "flow", "note", "lines", "vars", "seconds", "mascot" }] }
 import { color, PALETTE, PALETTE_ORDER } from '../scene/theme';
 
-export type DType = 'architecture' | 'flow' | 'sequence' | 'erd' | 'code';
+export type DType = 'architecture' | 'flow' | 'sequence' | 'erd' | 'code' | 'summary' | 'timeline' | 'mindmap';
+export type Status = 'added' | 'removed' | 'changed' | '';
 export type Card = 'one' | 'zero-one' | 'many' | 'one-many' | 'zero-many';
 
 export type DCol = { name: string; type: string; pk: boolean; fk: string; flags: string };
@@ -17,11 +24,22 @@ export type DNode = {
   label: string;
   sub: string;
   asset: string;
-  shape: string; // card | box | start | end | decision | io | db | sub | note | table | actor
+  shape: string; // card | box | start | end | decision | io | db | sub | note | table | actor | text | event | topic
   color: string | null;
+  size: number; // 1 normal, up to 2.2: how wide the box may grow
   group: string | null;
   cols: DCol[];
+  font?: number; // text scale (1 = normal); the whole box grows with it
+  status?: Status; // diff: what happened to it
+  was?: string; // diff: the old label/text when it changed
+  date?: string; // timeline
+  state?: string; // timeline: done | now | next
+  level?: number; // mindmap: 0 root, 1 branch, 2+
+  parent?: string; // mindmap
+  enter?: string; // its own entrance animation
 };
+export type Anim = { enter: string; focus: string; packet: string; edges: string };
+export type Edit = { x?: number; y?: number; w?: number; h?: number; font?: number };
 export type DGroup = { id: string; label: string; color: string; parent: string | null };
 export type DEdge = {
   id: string;
@@ -34,6 +52,7 @@ export type DEdge = {
   both: boolean;
   color: string | null;
   card: [Card, Card] | null;
+  status?: Status;
 };
 export type DMsg = { from: string; to: string; label: string; dashed: boolean; say: string; note: string; activate: boolean };
 export type DBlock = { kind: string; label: string; from: number; to: number };
@@ -48,6 +67,8 @@ export type DStep = {
   lines: [number, number][];
   vars: Record<string, string> | null;
   title: string;
+  seconds: number; // 0 = as long as it needs
+  mascot: { mood: string; pose: string; say: string } | null;
 };
 export type DModel = {
   type: DType;
@@ -59,9 +80,19 @@ export type DModel = {
   messages: DMsg[];
   blocks: DBlock[];
   code: { text: string; lang: string; file: string };
+  columns: number; // summary: 0 = choose
   steps: DStep[];
   warnings: string[];
+  anim: Anim;
+  edit: Record<string, Edit>;
+  diff: boolean;
+  thai: boolean; // the text is Thai (for built-in words like "ใหม่")
 };
+
+export const ENTERS = ['pop', 'fade', 'rise', 'drop', 'zoom', 'slide', 'flip', 'bounce', 'wipe', 'none'] as const;
+export const FOCUSES = ['ring', 'pulse', 'glow', 'shake', 'bounce', 'spotlight'] as const;
+export const EDGE_STYLES = ['draw', 'fade', 'flow'] as const;
+export const PACKETS = ['dot', 'comet', 'pulse'] as const; // or any asset name: "mail", "file", "key", "user", "database" …
 
 const str = (v: unknown, d = '') => (typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : d);
 const arr = (v: unknown): any[] => (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]);
@@ -75,7 +106,68 @@ const TYPE_ALIASES: Record<string, DType> = {
   sequence: 'sequence', 'sequence-diagram': 'sequence', sequencediagram: 'sequence', interaction: 'sequence',
   erd: 'erd', er: 'erd', database: 'erd', db: 'erd', schema: 'erd', 'er-diagram': 'erd', erdiagram: 'erd', tables: 'erd',
   code: 'code', 'code-walkthrough': 'code', walkthrough: 'code', snippet: 'code',
+  summary: 'summary', text: 'summary', slide: 'summary', points: 'summary', bullets: 'summary', cards: 'summary', list: 'summary',
+  recap: 'summary', tldr: 'summary', 'key-points': 'summary', keypoints: 'summary', highlights: 'summary', page: 'summary', 'สรุป': 'summary',
+  timeline: 'timeline', roadmap: 'timeline', milestones: 'timeline', history: 'timeline', events: 'timeline', changelog: 'timeline', chronology: 'timeline', plan: 'timeline', 'ไทม์ไลน์': 'timeline',
+  mindmap: 'mindmap', 'mind-map': 'mindmap', mind: 'mindmap', tree: 'mindmap', brainstorm: 'mindmap', topics: 'mindmap', outline: 'mindmap', 'แผนผังความคิด': 'mindmap',
 };
+const DIFF_TYPES = new Set(['diff', 'compare', 'comparison', 'before-after', 'beforeafter', 'change', 'changes', 'pr', 'pull-request', 'delta', 'เทียบ']);
+
+const ENTER_ALIASES: Record<string, string> = {
+  pop: 'pop', spring: 'pop', fade: 'fade', 'fade-in': 'fade', fadein: 'fade', rise: 'rise', up: 'rise', 'slide-up': 'rise', drop: 'drop', down: 'drop', fall: 'drop',
+  zoom: 'zoom', grow: 'zoom', scale: 'zoom', slide: 'slide', left: 'slide', 'slide-in': 'slide', flip: 'flip', turn: 'flip', bounce: 'bounce', jelly: 'bounce',
+  wipe: 'wipe', draw: 'wipe', reveal: 'wipe', type: 'wipe', typewriter: 'wipe', none: 'none', instant: 'none', cut: 'none',
+};
+const FOCUS_ALIASES: Record<string, string> = {
+  ring: 'ring', outline: 'ring', highlight: 'ring', pulse: 'pulse', beat: 'pulse', glow: 'glow', shine: 'glow', shake: 'shake', wiggle: 'shake', jiggle: 'shake',
+  bounce: 'bounce', jump: 'bounce', spotlight: 'spotlight', spot: 'spotlight', dim: 'spotlight',
+};
+export const enterOf = (v: unknown, d = '') => ENTER_ALIASES[str(v).toLowerCase().trim()] ?? d;
+function animOf(raw: any): Anim {
+  const a = raw && typeof raw === 'object' ? raw : typeof raw === 'string' ? { enter: raw } : {};
+  const edges = str(a.edges ?? a.edge ?? a.lines).toLowerCase();
+  return {
+    enter: enterOf(a.enter ?? a.in ?? a.appear ?? a.nodes, 'pop'),
+    focus: FOCUS_ALIASES[str(a.focus ?? a.emphasis ?? a.highlight).toLowerCase()] ?? 'ring',
+    packet: str(a.packet ?? a.packets ?? a.token, 'dot').trim() || 'dot',
+    edges: (EDGE_STYLES as readonly string[]).includes(edges) ? edges : edges === 'marching' || edges === 'ants' || edges === 'live' ? 'flow' : 'draw',
+  };
+}
+const STATUS: Record<string, Status> = {
+  added: 'added', add: 'added', new: 'added', '+': 'added', created: 'added', 'ใหม่': 'added', 'เพิ่ม': 'added',
+  removed: 'removed', remove: 'removed', deleted: 'removed', delete: 'removed', gone: 'removed', '-': 'removed', 'ลบ': 'removed',
+  changed: 'changed', change: 'changed', modified: 'changed', updated: 'changed', '~': 'changed', 'แก้': 'changed', 'เปลี่ยน': 'changed',
+};
+const statusOf = (v: unknown): Status => STATUS[str(v).toLowerCase().trim()] ?? '';
+function editsOf(v: any): Record<string, Edit> {
+  const out: Record<string, Edit> = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const [id, e] of Object.entries<any>(v)) {
+    if (!e || typeof e !== 'object') continue;
+    const o: Edit = {};
+    for (const k of ['x', 'y', 'w', 'h', 'font'] as const) if (typeof e[k] === 'number' && isFinite(e[k])) o[k] = e[k];
+    if (o.font != null) o.font = Math.max(0.6, Math.min(2.5, o.font));
+    if (o.w != null) o.w = Math.max(60, o.w);
+    if (o.h != null) o.h = Math.max(30, o.h);
+    if (Object.keys(o).length) out[id] = o;
+  }
+  return out;
+}
+const fontOf = (raw: any): number | undefined => {
+  const v = raw?.font ?? raw?.fontSize ?? raw?.font_size ?? raw?.textSize ?? raw?.text_size;
+  if (typeof v === 'number' && isFinite(v)) return Math.max(0.6, Math.min(2.5, v > 6 ? v / 24 : v));
+  const k = str(v).toLowerCase();
+  return ({ s: 0.85, small: 0.85, m: 1, normal: 1, l: 1.3, large: 1.3, big: 1.3, xl: 1.6, huge: 2 } as Record<string, number>)[k];
+};
+
+/** "l", "wide", 1.5 … → how much wider than normal a box may grow. */
+export function sizeOf(raw: any): number {
+  if (raw?.wide === true) return 1.6;
+  const v = raw?.size ?? raw?.width;
+  if (typeof v === 'number' && isFinite(v)) return Math.max(0.8, Math.min(2.2, v > 10 ? v / 290 : v));
+  const k = String(v ?? '').toLowerCase();
+  return ({ s: 0.85, small: 0.85, m: 1, medium: 1, normal: 1, l: 1.6, large: 1.6, wide: 1.6, big: 1.6, xl: 2.2, 'x-large': 2.2, huge: 2.2, full: 2.2 } as Record<string, number>)[k] ?? 1;
+}
 
 const SHAPES: Record<string, string> = {
   start: 'start', begin: 'start', end: 'end', stop: 'end', finish: 'end', terminal: 'end',
@@ -226,16 +318,35 @@ function step(s: any): DStep {
     lines,
     vars,
     title: str(s.title),
+    seconds: Math.max(0, Math.min(120, Number(s.seconds ?? s.duration ?? s.hold ?? s.secs) || 0)),
+    mascot: mascotStep(s),
   };
+}
+
+function mascotStep(s: any): DStep['mascot'] {
+  const m = s.mascot ?? s.presenter ?? s.character;
+  if (typeof m === 'string') return { mood: m, pose: '', say: '' };
+  if (m && typeof m === 'object') return { mood: str(m.mood ?? m.face ?? m.feel), pose: str(m.pose ?? m.gesture), say: str(m.say ?? m.text ?? m.bubble) };
+  if (s.mood || s.pose) return { mood: str(s.mood), pose: str(s.pose), say: '' };
+  return null;
 }
 
 export function parseDiagram(d: any, sceneSteps?: unknown): DModel {
   const warnings: string[] = [];
   d = d ?? {};
-  const rawType = str(d.type ?? d.kind ?? d.diagram, '').toLowerCase().replace(/\s+/g, '-');
+  let rawType = str(d.type ?? d.kind ?? d.diagram, '').toLowerCase().replace(/\s+/g, '-');
+  // before/after: one picture where what changed is marked
+  let diff = false;
+  if (DIFF_TYPES.has(rawType) || (d.before && d.after)) {
+    d = mergeDiff(d);
+    rawType = str(d.type, '').toLowerCase();
+    diff = true;
+  }
   let type: DType =
     TYPE_ALIASES[rawType] ??
-    (d.messages || d.actors || d.participants ? 'sequence' : d.tables || d.entities ? 'erd' : d.code ? 'code' : 'architecture');
+    (d.messages || d.actors || d.participants ? 'sequence' : d.tables || d.entities ? 'erd' : d.code ? 'code'
+      : d.events || d.milestones ? 'timeline' : d.root || d.branches || d.center || d.topic ? 'mindmap'
+      : (d.items || d.points || d.bullets) && !d.edges ? 'summary' : 'architecture');
   const direction: 'RIGHT' | 'DOWN' = /^(down|td|tb|vertical|top)/i.test(str(d.direction ?? d.dir ?? d.layout))
     ? 'DOWN'
     : /^(right|lr|horizontal|left)/i.test(str(d.direction ?? d.dir ?? d.layout))
@@ -259,17 +370,28 @@ export function parseDiagram(d: any, sceneSteps?: unknown): DModel {
     const n: DNode = {
       id,
       label: str(raw.label ?? raw.title ?? raw.name ?? raw.text, id),
-      sub: str(raw.sub ?? raw.subtitle ?? raw.description ?? raw.desc ?? raw.tech ?? raw.detail),
+      sub: str(raw.sub ?? raw.subtitle ?? raw.body ?? raw.description ?? raw.desc ?? raw.tech ?? raw.detail),
       asset: str(raw.asset ?? raw.icon ?? raw.logo ?? raw.tech_icon),
       shape: forceShape ?? SHAPES[shapeIn] ?? (type === 'flow' ? 'box' : 'card'),
       color: raw.color ? color(raw.color, '') || null : null,
       group: str(raw.group ?? raw.parent ?? raw.in, '') || group,
+      size: sizeOf(raw),
       cols: [],
     };
+    extras(n, raw);
     nodes.push(n);
     byKey.set(id.toLowerCase(), n);
     if (n.label.toLowerCase() !== id.toLowerCase() && !byKey.has(n.label.toLowerCase())) byKey.set(n.label.toLowerCase(), n);
     return n;
+  };
+  const extras = (n: DNode, raw: any) => {
+    const f = fontOf(raw);
+    if (f) n.font = f;
+    const st = statusOf(raw.status ?? raw.diff ?? raw.change);
+    if (st) n.status = st;
+    if (raw.was != null || raw.before != null) n.was = str(raw.was ?? raw.before);
+    const en = enterOf(raw.enter ?? raw.animation ?? raw.animate);
+    if (en) n.enter = en;
   };
 
   const addGroup = (raw: any, parent: string | null) => {
@@ -293,6 +415,97 @@ export function parseDiagram(d: any, sceneSteps?: unknown): DModel {
     }
   } else if (type === 'sequence') {
     for (const a of arr(d.actors ?? d.participants ?? d.nodes)) addNode(a, null, 'actor');
+  } else if (type === 'summary') {
+    // a page of text: each item is a card (title + text) or a plain point
+    arr(d.items ?? d.points ?? d.bullets ?? d.cards ?? d.nodes ?? d.sections).forEach((it: any, i: number) => {
+      if (typeof it === 'number') it = String(it);
+      if (typeof it === 'string') it = { text: it };
+      if (!it || typeof it !== 'object') return;
+      const id = str(it.id ?? it.key, `p${i + 1}`).trim() || `p${i + 1}`;
+      if (byKey.has(id.toLowerCase())) return;
+      const n: DNode = {
+        id,
+        label: str(it.title ?? it.label ?? it.heading ?? it.name),
+        sub: str(it.text ?? it.body ?? it.description ?? it.desc ?? it.detail ?? it.sub ?? it.content),
+        asset: str(it.asset ?? it.icon ?? it.logo),
+        shape: 'text',
+        color: it.color ? color(it.color, '') || null : null,
+        group: null,
+        size: sizeOf(it),
+        cols: [],
+      };
+      if (Array.isArray(it.points ?? it.bullets)) n.sub = [n.sub, ...arr(it.points ?? it.bullets).map((x: any) => '• ' + str(x))].filter(Boolean).join('\n');
+      if (!n.label && !n.sub) return;
+      extras(n, it);
+      nodes.push(n);
+      byKey.set(id.toLowerCase(), n);
+      if (n.label && !byKey.has(n.label.toLowerCase())) byKey.set(n.label.toLowerCase(), n);
+    });
+  } else if (type === 'timeline') {
+    arr(d.events ?? d.milestones ?? d.items ?? d.nodes ?? d.steps_list).forEach((it: any, i: number) => {
+      if (typeof it === 'number') it = String(it);
+      if (typeof it === 'string') {
+        // "2024: launch" or "Q1 — beta"
+        const m = it.match(/^\s*([^:—–]{1,24}?)\s*[:—–]\s*(.+)$/);
+        it = m ? { date: m[1], title: m[2] } : { title: it };
+      }
+      if (!it || typeof it !== 'object') return;
+      const id = str(it.id ?? it.key, `e${i + 1}`).trim() || `e${i + 1}`;
+      if (byKey.has(id.toLowerCase())) return;
+      const n: DNode = {
+        id,
+        label: str(it.title ?? it.label ?? it.name ?? it.event ?? it.heading),
+        sub: str(it.text ?? it.body ?? it.description ?? it.desc ?? it.detail ?? it.sub),
+        asset: str(it.asset ?? it.icon ?? it.logo),
+        shape: 'event',
+        color: it.color ? color(it.color, '') || null : null,
+        group: null,
+        size: sizeOf(it),
+        cols: [],
+        date: str(it.date ?? it.when ?? it.time ?? it.at ?? it.period ?? it.year ?? it.version),
+        state: /^(done|complete|completed|shipped|past|เสร็จ)/i.test(str(it.status ?? it.state)) ? 'done'
+          : /^(now|current|doing|in.?progress|active|wip|กำลัง)/i.test(str(it.status ?? it.state)) ? 'now'
+          : /^(next|todo|planned|future|later|soon|ต่อไป|แผน)/i.test(str(it.status ?? it.state)) ? 'next' : '',
+      };
+      if (!n.label && !n.sub && !n.date) return;
+      extras(n, it);
+      nodes.push(n);
+      byKey.set(id.toLowerCase(), n);
+      if (n.label && !byKey.has(n.label.toLowerCase())) byKey.set(n.label.toLowerCase(), n);
+    });
+  } else if (type === 'mindmap') {
+    // a tree: root + branches with children (any depth), or flat nodes with "parent"
+    const addTopic = (raw: any, parent: DNode | null, level: number, path: string): DNode | null => {
+      if (typeof raw === 'number') raw = String(raw);
+      if (typeof raw === 'string') raw = { label: raw };
+      if (!raw || typeof raw !== 'object') return null;
+      const label = str(raw.label ?? raw.title ?? raw.name ?? raw.text ?? raw.topic);
+      let id = str(raw.id ?? raw.key).trim() || (level === 0 ? 'root' : slug(label) || path);
+      if (byKey.has(id.toLowerCase())) id = `${id}_${path}`;
+      const n: DNode = {
+        id, label: label || id, sub: str(raw.sub ?? raw.note ?? raw.description ?? raw.desc), asset: str(raw.asset ?? raw.icon ?? raw.logo),
+        shape: 'topic', color: raw.color ? color(raw.color, '') || null : null, group: null, size: sizeOf(raw), cols: [], level, parent: parent?.id,
+      };
+      extras(n, raw);
+      nodes.push(n);
+      byKey.set(id.toLowerCase(), n);
+      if (n.label && !byKey.has(n.label.toLowerCase())) byKey.set(n.label.toLowerCase(), n);
+      arr(raw.children ?? raw.branches ?? raw.items ?? raw.nodes ?? raw.topics ?? raw.sub_topics).forEach((c: any, i: number) => addTopic(c, n, level + 1, `${path}_${i + 1}`));
+      return n;
+    };
+    if (Array.isArray(d.nodes) && d.nodes.some((x: any) => x && typeof x === 'object' && x.parent)) {
+      const raws = d.nodes.filter((x: any) => x && typeof x === 'object');
+      const kids = (pid: string | null) => raws.filter((x: any) => (str(x.parent).trim() || null) === pid || (pid && str(x.parent).toLowerCase() === pid.toLowerCase()));
+      const build = (x: any): any => ({ ...x, parent: undefined, children: kids(str(x.id ?? x.label)).map(build) });
+      const roots = kids(null);
+      if (roots.length === 1) addTopic(build(roots[0]), null, 0, 'r');
+      else addTopic({ label: str(d.root ?? d.title ?? d.center, 'Topic'), children: roots.map(build) }, null, 0, 'r');
+    } else {
+      const r = d.root ?? d.center ?? d.topic ?? d.title ?? 'Topic';
+      const root = typeof r === 'object' ? r : { label: str(r) };
+      addTopic({ ...root, children: [...arr(root.children), ...arr(d.branches ?? d.children ?? d.items ?? d.nodes)] }, null, 0, 'r');
+    }
+    for (const n of nodes) if (n.parent) edges.push({ id: `${n.parent}->${n.id}`, from: n.parent, to: n.id, fromCol: '', toCol: '', label: '', dashed: false, both: false, color: null, card: null });
   } else if (type !== 'code') {
     for (const g of arr(d.groups ?? d.zones ?? d.boundaries ?? d.clusters)) addGroup(g, null);
     for (const n of arr(d.nodes ?? d.components ?? d.services ?? d.items)) addNode(n, null);
@@ -329,14 +542,17 @@ export function parseDiagram(d: any, sceneSteps?: unknown): DModel {
   if (type === 'erd') {
     for (const r of arr(d.relations ?? d.relationships ?? d.edges ?? d.links)) {
       if (typeof r === 'string') {
-        const p = parseRelation(r);
+        const pm = r.match(/^\s*([+~-])\s+(.*)$/);
+        const st = pm ? statusOf(pm[1]) : '';
+        const p = parseRelation(pm ? pm[2] : r);
         if (!p) { warnings.push(`can't read relation "${r}"`); continue; }
-        pushEdge(p.from, p.to, { fromCol: p.fromCol, toCol: p.toCol, label: p.label, card: p.card, dashed: p.dashed });
+        pushEdge(p.from, p.to, { fromCol: p.fromCol, toCol: p.toCol, label: p.label, card: p.card, dashed: p.dashed, ...(st ? { status: st } : {}) });
       } else if (r && typeof r === 'object') {
         const [a, ac] = str(r.from).split('.');
         const [b, bc] = str(r.to).split('.');
         const cs = str(r.card ?? r.cardinality ?? r.type, '1-*').split(/--|-|:|to/i).map((x) => x.trim());
-        pushEdge(a, b, { fromCol: str(r.fromCol ?? ac), toCol: str(r.toCol ?? bc), label: str(r.label), card: [card(cs[0] ?? '1'), card(cs[1] ?? '*')] });
+        const st = statusOf(r.status);
+        pushEdge(a, b, { fromCol: str(r.fromCol ?? ac), toCol: str(r.toCol ?? bc), label: str(r.label), card: [card(cs[0] ?? '1'), card(cs[1] ?? '*')], ...(st ? { status: st } : {}) });
       }
     }
     // fk columns that point at a table with no relation drawn yet
@@ -347,19 +563,24 @@ export function parseDiagram(d: any, sceneSteps?: unknown): DModel {
       if (!target || edges.some((e) => (e.from === target.id && e.to === n.id) || (e.from === n.id && e.to === target.id))) continue;
       pushEdge(target.id, n.id, { fromCol: col ?? '', toCol: c.name, card: ['one', 'many'] });
     }
-  } else if (type !== 'sequence' && type !== 'code') {
+  } else if (type !== 'sequence' && type !== 'code' && type !== 'mindmap' && type !== 'timeline' && type !== 'summary') {
     for (const e of arr(d.edges ?? d.links ?? d.connections ?? d.arrows ?? d.flows)) {
       if (typeof e === 'string') {
-        const ps = parseEdgeText(e);
+        // "+ a -> b" added, "- a -> b" removed, "~ a -> b" changed (diff)
+        const pm = e.match(/^\s*([+~-])\s+(.*)$/);
+        const st = pm ? statusOf(pm[1]) : '';
+        const ps = parseEdgeText(pm ? pm[2] : e);
         if (!ps.length) warnings.push(`can't read edge "${e}" (write "a -> b: label")`);
-        for (const p of ps) pushEdge(p.from, p.to, { label: p.label, dashed: p.dashed, both: p.both });
+        for (const p of ps) pushEdge(p.from, p.to, { label: p.label, dashed: p.dashed, both: p.both, ...(st ? { status: st } : {}) });
       } else if (e && typeof e === 'object') {
         const style = str(e.style ?? e.line).toLowerCase();
+        const st = statusOf(e.status ?? e.diff);
         pushEdge(str(e.from ?? e.source), str(e.to ?? e.target), {
           label: str(e.label ?? e.text),
           dashed: style === 'dashed' || style === 'dotted' || e.async === true || e.dashed === true,
           both: e.both === true || e.bidirectional === true,
           color: e.color ? color(e.color, '') || null : null,
+          ...(st ? { status: st } : {}),
         });
       }
     }
@@ -405,12 +626,57 @@ export function parseDiagram(d: any, sceneSteps?: unknown): DModel {
     }
     for (const f of s.flow) if (!flowEdges(f, nodes, groups, edges).length) warnings.push(`flow "${f}" does not follow an edge`);
   }
-  if (type !== 'code' && type !== 'sequence' && nodes.length === 0) warnings.push('diagram has no nodes');
+  if (type !== 'code' && type !== 'sequence' && nodes.length === 0) warnings.push(type === 'summary' ? 'summary has no items' : type === 'timeline' ? 'timeline has no events' : 'diagram has no nodes');
   if (type === 'code' && !code.text) warnings.push('code diagram has no code');
-  if (nodes.length > 18) warnings.push(`${nodes.length} nodes is a lot for one frame; split into two scenes`);
+  if (nodes.length > (type === 'mindmap' ? 32 : 18)) warnings.push(`${nodes.length} nodes is a lot for one frame; split into two scenes`);
 
   const directionSet = /^(down|td|tb|vertical|top|right|lr|horizontal|left)/i.test(str(d.direction ?? d.dir ?? d.layout));
-  return { type, direction, directionSet, nodes, groups, edges, messages, blocks, code, steps, warnings };
+  const columns = Math.max(0, Math.min(4, Math.round(Number(d.columns ?? d.cols) || 0)));
+  if (!diff && (nodes.some((n) => n.status) || edges.some((e) => e.status))) diff = true;
+  const thai = /[\u0E00-\u0E7F]/.test(JSON.stringify([nodes.map((n) => n.label + n.sub), steps.map((s) => s.say)]));
+  return { type, direction, directionSet, nodes, groups, edges, messages, blocks, code, columns, steps, warnings, anim: animOf(d.animate ?? d.animation ?? d.motion), edit: editsOf(d.edit ?? d.edits ?? d.manual), diff, thai };
+}
+
+/** { before, after } → one diagram: everything from both, marked added / removed / changed. */
+export function mergeDiff(d: any): any {
+  const b = d.before && typeof d.before === 'object' ? d.before : {};
+  const a = d.after && typeof d.after === 'object' ? d.after : d;
+  const type = str(a.type ?? b.type ?? d.base ?? d.of, 'architecture');
+  const key = (x: any) => (typeof x === 'string' ? x : str(x?.id ?? x?.name ?? x?.label ?? x?.title)).trim().toLowerCase();
+  const obj = (x: any) => (typeof x === 'string' ? { id: x, label: x } : { ...x });
+  const listOf = (x: any) => arr(x?.nodes ?? x?.components ?? x?.services ?? x?.tables ?? x?.entities);
+  const bn = new Map(listOf(b).map((x: any) => [key(x), x]));
+  const an = new Map(listOf(a).map((x: any) => [key(x), x]));
+  const nodes: any[] = [];
+  for (const [k, x] of an) {
+    const o = obj(x);
+    const old = bn.get(k);
+    if (!old) o.status = o.status ?? 'added';
+    else {
+      const ol = obj(old);
+      const txt = (y: any) => [y.label ?? y.title ?? y.name ?? y.id, y.sub ?? y.description ?? '', y.asset ?? y.icon ?? '', JSON.stringify(y.columns ?? y.fields ?? '')].join('|');
+      if (txt(ol) !== txt(o)) { o.status = o.status ?? 'changed'; o.was = o.was ?? str(ol.label ?? ol.title ?? ol.name ?? ol.id); }
+    }
+    nodes.push(o);
+  }
+  for (const [k, x] of bn) if (!an.has(k)) nodes.push({ ...obj(x), status: 'removed' });
+  const ek = (e: any) => {
+    if (typeof e === 'string') { const p = parseEdgeText(e.replace(/^\s*[+~-]\s+/, ''))[0]; return p ? `${p.from}->${p.to}`.toLowerCase() : e; }
+    return `${str(e?.from ?? e?.source)}->${str(e?.to ?? e?.target)}`.toLowerCase();
+  };
+  const edgesOf = (x: any) => arr(x?.edges ?? x?.links ?? x?.connections ?? x?.relations ?? x?.relationships);
+  const be = new Map(edgesOf(b).map((e: any) => [ek(e), e]));
+  const ae = new Map(edgesOf(a).map((e: any) => [ek(e), e]));
+  const mark = (e: any, st: string) => (typeof e === 'string' ? `${st === 'added' ? '+' : '-'} ${e.replace(/^\s*[+~-]\s+/, '')}` : { ...e, status: e.status ?? st });
+  const edges: any[] = [];
+  for (const [k, e] of ae) edges.push(be.has(k) ? e : mark(e, 'added'));
+  for (const [k, e] of be) if (!ae.has(k)) edges.push(mark(e, 'removed'));
+  const groups = [...arr(a.groups)];
+  for (const g of arr(b.groups)) if (!groups.some((x: any) => key(x) === key(g))) groups.push(g);
+  const out: any = { ...a, type, nodes, groups };
+  if (type === 'erd' || a.tables || b.tables) { out.tables = nodes; delete out.nodes; out.relations = edges; delete out.edges; } else out.edges = edges;
+  for (const k of ['direction', 'animate', 'edit', 'columns']) if (d[k] != null) out[k] = d[k];
+  return out;
 }
 
 /** A node, group or edge id ("a->b" works for edges too). */

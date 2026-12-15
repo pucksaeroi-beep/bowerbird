@@ -291,6 +291,65 @@ const GENERIC = {
   archive: ['archive', 'backup'],
   download: ['download'],
   upload: ['upload'],
+  // story & summary pictures (timelines, mindmaps, recap pages)
+  bird: ['bird', 'bowerbird', 'mascot'],
+  film: ['film', 'movie', 'clip'],
+  mic: ['mic', 'microphone', 'narration', 'podcast'],
+  sparkles: ['sparkles', 'magic', 'new-feature', 'shiny'],
+  diff: ['git-compare', 'compare', 'before-after', 'git-compare'],
+  doc: ['file-text', 'docs', 'documentation', 'readme', 'file-text', 'article'],
+  'pull-request': ['git-pull-request', 'pr', 'merge-request', 'review'],
+  commit: ['git-commit-horizontal', 'git-commit'],
+  flag: ['flag', 'milestone', 'goal-flag'],
+  target: ['target', 'goal', 'aim', 'objective'],
+  trophy: ['trophy', 'win', 'award', 'achievement'],
+  star: ['star', 'favorite', 'rating', 'highlight'],
+  heart: ['heart', 'love', 'like'],
+  book: ['book-open', 'learn', 'guide', 'manual', 'docs-book'],
+  school: ['graduation-cap', 'course', 'education', 'training', 'teach'],
+  gauge: ['gauge', 'performance', 'speed', 'benchmark', 'fast'],
+  growth: ['trending-up', 'increase', 'up', 'grow'],
+  decline: ['trending-down', 'decrease', 'down', 'drop'],
+  wallet: ['wallet', 'budget', 'cost', 'spend'],
+  gift: ['gift', 'bonus', 'reward', 'free'],
+  home: ['house', 'house', 'homepage'],
+  eye: ['eye', 'view', 'preview', 'watch', 'visible'],
+  like: ['thumbs-up', 'approve', 'approved', 'good'],
+  dislike: ['thumbs-down', 'reject', 'bad'],
+  announce: ['megaphone', 'announcement', 'marketing', 'launch-news'],
+  deal: ['handshake', 'partner', 'agreement', 'contract'],
+  compass: ['compass', 'direction', 'explore', 'navigate'],
+  coffee: ['coffee', 'break', 'cafe'],
+  timer: ['timer', 'stopwatch', 'deadline'],
+  wand: ['wand-sparkles', 'auto', 'automatic', 'generate'],
+  design: ['palette', 'theme', 'colors', 'ui-design'],
+  write: ['pen-line', 'edit', 'pen', 'write-text', 'note-taking'],
+  phone: ['phone', 'call', 'hotline'],
+  camera: ['camera', 'screenshot', 'photo-camera'],
+  slides: ['presentation', 'deck', 'presentation-slides', 'pitch'],
+  checklist: ['clipboard-check', 'review-list', 'acceptance'],
+  dashboard: ['layout-dashboard', 'admin-panel', 'console-ui'],
+  balance: ['scale', 'tradeoff', 'trade-off', 'pros-cons'],
+  crown: ['crown', 'premium', 'pro', 'vip'],
+  unlock: ['lock-open', 'open-access'],
+  rollback: ['rotate-ccw', 'undo', 'revert'],
+  history: ['history', 'changelog', 'past'],
+  pin: ['map-pin', 'place', 'here'],
+  travel: ['plane', 'flight', 'trip'],
+  translate: ['languages', 'i18n', 'language', 'localization'],
+  battery: ['battery-medium', 'power', 'energy'],
+  wifi: ['wifi', 'wireless', 'online'],
+  offline: ['wifi-off', 'no-network', 'disconnected'],
+  sun: ['sun', 'day', 'light-mode'],
+  moon: ['moon', 'night', 'dark-mode'],
+  puzzle_piece: ['puzzle', 'missing-piece'],
+  ticket: ['ticket', 'issue', 'jira'],
+  question_mark: ['message-circle-question', 'faq', 'ask'],
+  sticky: ['sticky-note', 'memo', 'reminder'],
+  layout: ['layout-grid', 'grid', 'tiles'],
+  stop: ['octagon-x', 'blocked', 'halt'],
+  play: ['circle-play', 'start', 'run'],
+  pause: ['circle-pause', 'paused', 'hold'],
 };
 
 const bySlug = new Map(Object.values(si).map((x) => [x.slug, x]));
@@ -307,6 +366,9 @@ for (const [name, [icon, hex, cat, ...aliases]] of Object.entries(STAND_IN)) {
   assets.push({ name, cat, kind: 'standin', icon, hex, title: name, aliases });
 }
 for (const [name, [icon, ...aliases]] of Object.entries(GENERIC)) {
+  // a real logo wins over a generic icon of the same name; its aliases still lead to it
+  const same = assets.find((a) => a.name === name);
+  if (same) { same.aliases.push(...aliases.filter((x) => !same.aliases.includes(x))); continue; }
   assets.push({ name, cat: 'generic', kind: 'icon', icon, aliases });
 }
 

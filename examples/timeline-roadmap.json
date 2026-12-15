@@ -1,0 +1,26 @@
+{
+  "title": "Roadmap ของ Bowerbird",
+  "theme": "light",
+  "scenes": [
+    {
+      "title": "เส้นทางจาก v0.1 ถึง v1.0",
+      "mascot": { "who": "bowie", "side": "right" },
+      "diagram": {
+        "type": "timeline",
+        "events": [
+          { "date": "ต.ค. 2026", "title": "v0.1 คลิปการ์ตูน", "text": "Haiku เขียนบท แอปทำแอนิเมชัน", "asset": "film", "status": "done" },
+          { "date": "พ.ย. 2026", "title": "v0.2 ไดอะแกรม", "text": "architecture, flow, sequence, ERD, code ผ่าน MCP", "asset": "network", "status": "done" },
+          { "date": "ธ.ค. 2026", "title": "v0.4 คลังพร้อมใช้", "text": "timeline, mindmap, diff, มาสคอต และแก้ภาพเองในแอป", "asset": "sparkles", "status": "now" },
+          { "date": "ม.ค. 2027", "title": "เสียงบรรยาย", "text": "อ่านคำบรรยายเป็นเสียงไทยใส่ในวิดีโอ", "asset": "mic", "status": "next" },
+          { "date": "ก.พ. 2027", "title": "v1.0", "text": "ส่งออกเป็นสไลด์และลิงก์แชร์", "asset": "rocket", "status": "next" }
+        ]
+      },
+      "steps": [
+        { "say": "เริ่มจากคลิปการ์ตูนที่ให้ Haiku เขียนบท", "show": ["e1"] },
+        { "say": "แล้วเปลี่ยนเป้าเป็นไดอะแกรมที่ Claude Code วาดผ่าน MCP", "show": ["e2"] },
+        { "say": "ตอนนี้: ไดอะแกรมแบบใหม่ มาสคอต และ editor ในแอป", "show": ["e3"], "focus": ["e3"], "mascot": { "mood": "excited", "pose": "point" } },
+        { "say": "ต่อไปคือเสียงบรรยายและ v1.0", "show": ["e4", "e5"] }
+      ]
+    }
+  ]
+}

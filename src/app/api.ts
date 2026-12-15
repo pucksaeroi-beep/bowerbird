@@ -9,8 +9,18 @@ import flow from '../../examples/flow-ai-repair-loop.json';
 import seq from '../../examples/sequence-oauth-login.json';
 import erd from '../../examples/erd-shop.json';
 import codeWalk from '../../examples/code-binary-search.json';
+import recap from '../../examples/summary-session-recap.json';
+import roadmap from '../../examples/timeline-roadmap.json';
+import mindmap from '../../examples/mindmap-features.json';
+import diffEx from '../../examples/diff-add-cache.json';
+import presenter from '../../examples/architecture-presenter.json';
 
 export const DIAGRAM_EXAMPLES: { title: string; script: any }[] = [
+  { title: 'Summary: สรุป session', script: recap },
+  { title: 'Timeline: roadmap', script: roadmap },
+  { title: 'Mindmap: ความสามารถ', script: mindmap },
+  { title: 'Diff: PR เพิ่ม cache', script: diffEx },
+  { title: 'มาสคอต + ท่าทาง: คิวส่งเมล', script: presenter },
   { title: 'Architecture: Bowerbird', script: arch },
   { title: 'Flow: ลูปเขียนบท + ซ่อมเอง', script: flow },
   { title: 'Sequence: OAuth 2.0', script: seq },
@@ -71,7 +81,7 @@ export const api = {
   rename: (id: string, title: string) => invoke<Project>('project_rename', { id, title }),
   select: (id: string, index: number) => invoke<Project>('version_select', { id, index }),
   generate: (id: string | null, prompt: string, opts: Opts) => invoke<Project>('generate', { id, prompt, opts }),
-  setScript: (id: string, script: string) => invoke<Project>('script_set', { id, script }),
+  setScript: (id: string, script: string, note?: string) => invoke<Project>('script_set', { id, script, note: note ?? null }),
   check: (script: string) => invoke<{ errors: string[]; warnings: string[] }>('script_check', { script }),
   export: (id: string, format: string) => invoke<string>('export', { id, format }),
   reveal: (path: string) => invoke<void>('reveal', { path }),
@@ -97,9 +107,10 @@ function seed() {
   });
   // diagrams drawn through MCP by Claude Code (newest first)
   DIAGRAM_EXAMPLES.slice().reverse().forEach((ex, i) => {
-    const t = now() - (4 - i) * 6e5;
+    const last = DIAGRAM_EXAMPLES.length - 1;
+    const t = now() - (last - i) * 6e5;
     db.unshift({
-      id: `d${4 - i}`, title: ex.script.title, created: t, updated: t, current: 0,
+      id: `d${last - i}`, title: ex.script.title, created: t, updated: t, current: 0,
       versions: [{ at: t, kind: 'diagram', prompt: 'create_diagram (MCP)', model: '', via: 'mcp', cost_usd: 0, input_tokens: 0, output_tokens: 0, ms: 0, repairs: 0, warnings: [], script: ex.script }],
     });
   });
@@ -113,7 +124,7 @@ async function mock(cmd: string, a: any): Promise<any> {
   const get = (id: string) => db.find((p) => p.id === id)!;
   switch (cmd) {
     case 'app_info':
-      return { version: '0.2.0', data: '~/Library/Application Support/Bowerbird', exportDir: '~/Movies/Bowerbird', route: 'claude-code', routeError: null, claudeCode: '~/.local/bin/claude', renderer: { node: '/opt/homebrew/bin/node', installed: true, bundle: true, player: true }, mcp: { url: 'http://127.0.0.1:7436/mcp', command: 'claude mcp add --transport http bowerbird http://127.0.0.1:7436/mcp', on: true } };
+      return { version: '0.4.0', data: '~/Library/Application Support/Bowerbird', exportDir: '~/Movies/Bowerbird', route: 'claude-code', routeError: null, claudeCode: '~/.local/bin/claude', renderer: { node: '/opt/homebrew/bin/node', installed: true, bundle: true, player: true }, mcp: { url: 'http://127.0.0.1:7436/mcp', command: 'claude mcp add --transport http bowerbird http://127.0.0.1:7436/mcp', on: true } };
     case 'settings_get': return settings;
     case 'settings_set': settings = a.settings; return settings;
     case 'projects': return db.map(summary).sort((x, y) => y.updated - x.updated);
@@ -133,7 +144,7 @@ async function mock(cmd: string, a: any): Promise<any> {
       emit('job', { id: p.id, kind: 'write', done: true });
       return p;
     }
-    case 'script_set': { const p = get(a.id); p.versions.push({ at: now(), kind: 'manual', prompt: 'แก้บทเอง', model: '', via: '', cost_usd: 0, input_tokens: 0, output_tokens: 0, ms: 0, repairs: 0, warnings: [], script: JSON.parse(a.script) }); p.current = p.versions.length - 1; return p; }
+    case 'script_set': { const p = get(a.id); p.versions.push({ at: now(), kind: 'manual', prompt: a.note || 'แก้บทเอง', model: '', via: '', cost_usd: 0, input_tokens: 0, output_tokens: 0, ms: 0, repairs: 0, warnings: [], script: JSON.parse(a.script) }); p.current = p.versions.length - 1; return p; }
     case 'script_check': try { JSON.parse(a.script); return { errors: [], warnings: [] }; } catch (e) { return { errors: [String(e)], warnings: [] }; }
     case 'export': emit('job', { id: a.id, kind: 'render', stage: 'กำลัง render…', progress: 0.4 }); await new Promise((r) => setTimeout(r, 800)); emit('job', { id: a.id, kind: 'render', done: true }); return `~/Movies/Bowerbird/${get(a.id).title}.${a.format}`;
     default: return null;

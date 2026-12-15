@@ -4,6 +4,7 @@ pub mod mcp;
 pub mod render;
 pub mod session;
 pub mod store;
+pub mod templates;
 pub mod validate;
 
 use anyhow::{anyhow, Result};
@@ -205,9 +206,10 @@ async fn generate(core: C<'_>, id: Option<String>, prompt: String, opts: ai::Opt
 }
 
 #[tauri::command]
-fn script_set(core: C, id: String, script: String) -> Res<Project> {
+fn script_set(core: C, id: String, script: String, note: Option<String>) -> Res<Project> {
     let v = validate::extract(&script).map_err(|e| e.to_string())?;
-    core.set_script(Some(&id), v, "manual", "แก้บทเอง").map(|(p, _)| p).map_err(err)
+    let note = note.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "แก้บทเอง".into());
+    core.set_script(Some(&id), v, "manual", &note).map(|(p, _)| p).map_err(err)
 }
 
 #[tauri::command]

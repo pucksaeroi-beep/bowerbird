@@ -1,6 +1,6 @@
 {
   "name": "bowerbird",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "description": "Cheap models draw animated explainers: Haiku writes a short scene script, Bowerbird animates it with Remotion and exports MP4, GIF or a self-contained HTML page",
   "private": true,
   "license": "MIT",

@@ -1,0 +1,111 @@
+{
+  "title": "RAG pipeline",
+  "template": {
+    "type": "architecture",
+    "about": "Ingest docs into a vector DB, then retrieve + LLM to answer"
+  },
+  "scenes": [
+    {
+      "title": "RAG: ให้ AI ตอบจากเอกสารของเรา",
+      "diagram": {
+        "type": "architecture",
+        "groups": [
+          {
+            "id": "ingest",
+            "label": "เตรียมข้อมูล (ทำครั้งเดียว)",
+            "nodes": [
+              {
+                "id": "docs",
+                "label": "เอกสาร",
+                "asset": "doc"
+              },
+              {
+                "id": "chunk",
+                "label": "ตัดเป็นท่อน",
+                "asset": "layers"
+              },
+              {
+                "id": "embed",
+                "label": "Embedding",
+                "asset": "brain"
+              }
+            ]
+          },
+          {
+            "id": "ask",
+            "label": "ตอนถาม",
+            "nodes": [
+              {
+                "id": "q",
+                "label": "คำถาม",
+                "asset": "user"
+              },
+              {
+                "id": "ret",
+                "label": "ค้นท่อนที่ใกล้",
+                "asset": "search"
+              },
+              {
+                "id": "llm",
+                "label": "Claude",
+                "asset": "claude"
+              },
+              {
+                "id": "ans",
+                "label": "คำตอบ + อ้างอิง",
+                "asset": "chat"
+              }
+            ]
+          }
+        ],
+        "nodes": [
+          {
+            "id": "vdb",
+            "label": "Vector DB",
+            "asset": "database"
+          }
+        ],
+        "edges": [
+          "docs -> chunk -> embed -> vdb",
+          "q -> ret",
+          "vdb -> ret",
+          "ret -> llm: context",
+          "llm -> ans"
+        ]
+      },
+      "steps": [
+        {
+          "say": "ตัดเอกสารเป็นท่อน แปลงเป็นเวกเตอร์ เก็บใน vector DB",
+          "show": [
+            "ingest",
+            "vdb"
+          ],
+          "flow": [
+            "docs -> chunk -> embed -> vdb"
+          ]
+        },
+        {
+          "say": "ตอนถาม ค้นท่อนที่ใกล้คำถามที่สุด",
+          "show": [
+            "q",
+            "ret"
+          ],
+          "flow": [
+            "q -> ret",
+            "vdb -> ret"
+          ]
+        },
+        {
+          "say": "ส่งท่อนนั้นให้ Claude ตอบพร้อมอ้างอิง",
+          "show": [
+            "llm",
+            "ans"
+          ],
+          "flow": [
+            "ret -> llm -> ans"
+          ]
+        }
+      ]
+    }
+  ]
+}

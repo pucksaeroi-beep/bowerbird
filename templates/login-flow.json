@@ -1,0 +1,60 @@
+{
+  "title": "Flow การ login",
+  "template": {
+    "type": "flow",
+    "about": "password check, lockout after 5 failures, OTP"
+  },
+  "scenes": [
+    {
+      "title": "Login: รหัสผ่าน + OTP",
+      "diagram": {
+        "type": "flow",
+        "nodes": [
+          {
+            "id": "s",
+            "label": "กรอกอีเมลและรหัส",
+            "shape": "start"
+          },
+          {
+            "id": "chk",
+            "label": "รหัสถูก?",
+            "shape": "decision"
+          },
+          {
+            "id": "cnt",
+            "label": "นับครั้งที่ผิด"
+          },
+          {
+            "id": "lock",
+            "label": "ผิดครบ 5 ครั้ง?",
+            "shape": "decision"
+          },
+          {
+            "id": "locked",
+            "label": "ล็อกบัญชี 15 นาที",
+            "shape": "end"
+          },
+          {
+            "id": "otp",
+            "label": "ส่ง OTP ทางอีเมล",
+            "asset": "email"
+          },
+          {
+            "id": "in",
+            "label": "เข้าระบบ",
+            "shape": "end"
+          }
+        ],
+        "edges": [
+          "s -> chk",
+          "chk -> otp: ใช่",
+          "chk -> cnt: ไม่",
+          "cnt -> lock",
+          "lock -> locked: ใช่",
+          "lock -> s: ไม่",
+          "otp -> in"
+        ]
+      }
+    }
+  ]
+}

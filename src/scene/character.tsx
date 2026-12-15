@@ -5,7 +5,7 @@ import { graphemes } from './normalize';
 import { useScene, pop, ramp, type ElProps } from './parts';
 import { alpha, tint } from './theme';
 
-export const CHARACTERS = ['pip', 'nova', 'bolt', 'mo'] as const;
+export const CHARACTERS = ['pip', 'nova', 'bolt', 'mo', 'bowie', 'hoot'] as const;
 export const MOODS = ['neutral', 'happy', 'excited', 'thinking', 'surprised', 'sad', 'angry'] as const;
 export const POSES = ['idle', 'wave', 'point', 'cheer', 'shrug'] as const;
 
@@ -40,7 +40,9 @@ export function Character({ e, t }: ElProps) {
   const st = stateAt(p, f, fps, e.at);
   const sayT = f - st.sayAt;
   const shown = st.say ? graphemes(st.say).slice(0, Math.max(0, Math.floor((sayT / fps) * 18))).join('') : '';
-  const talking = !!st.say && shown.length < st.say.length && sayT >= 0;
+  // `talk`: [from, to] seconds where the mouth moves without a bubble (a presenter reading the caption)
+  const talkWin = Array.isArray(p.talk) && p.talk.some((w: any) => Array.isArray(w) && f >= Number(w[0]) * fps && f < Number(w[1]) * fps);
+  const talking = (!!st.say && shown.length < st.say.length && sayT >= 0) || talkWin;
   const blink = (() => {
     const period = Math.round(fps * 3.1) + (e.i % 3) * 7;
     const k = (t + e.i * 13) % period;
@@ -51,8 +53,7 @@ export function Character({ e, t }: ElProps) {
   const col = p.color ? e.color : undefined;
   const face: FaceProps = { mood: st.mood.toLowerCase(), blink, talk: talking ? Math.abs(Math.sin(t * 0.85)) : 0, t, pose: st.pose.toLowerCase(), color: col };
 
-  const body =
-    who === 'nova' ? <Nova {...face} /> : who === 'bolt' ? <Bolt {...face} /> : who === 'mo' ? <Mo {...face} /> : <Pip {...face} />;
+  const body = bodyOf(who, face);
 
   // speech bubble: above the head, or beside when there is no room above
   const bubbleW = Math.min(m.W * 0.4, 600 * u) * Math.max(0.8, Math.min(1.2, e.scale));
@@ -368,7 +369,7 @@ function Mo({ mood, blink, talk, t, pose, color }: FaceProps) {
 /** Small preview used by the app's help panel. */
 export function CharacterThumb({ who, mood = 'happy' }: { who: string; mood?: string }) {
   const face: FaceProps = { mood, blink: 1, talk: 0, t: 0, pose: 'idle' };
-  const body = who === 'nova' ? <Nova {...face} /> : who === 'bolt' ? <Bolt {...face} /> : who === 'mo' ? <Mo {...face} /> : <Pip {...face} />;
+  const body = bodyOf(who, face);
   return (
     <svg viewBox="0 0 200 250" width="100%" height="100%">
       {body}
@@ -377,3 +378,114 @@ export function CharacterThumb({ who, mood = 'happy' }: { who: string; mood?: st
 }
 
 export { ramp };
+
+function bodyOf(who: string, face: FaceProps) {
+  switch (who) {
+    case 'nova': return <Nova {...face} />;
+    case 'bolt': return <Bolt {...face} />;
+    case 'mo': return <Mo {...face} />;
+    case 'bowie': return <Bowie {...face} />;
+    case 'hoot': return <Hoot {...face} />;
+    default: return <Pip {...face} />;
+  }
+}
+
+// ── Bowie: a satin bowerbird (Bowerbird's own mascot) ────────────
+function Bowie({ mood, blink, talk, t, pose, color }: FaceProps) {
+  const body = color ?? '#23306B';
+  const sheen = tint(body, 0.35);
+  const dark = tint(body, -0.3);
+  const wing = (side: number) => {
+    const a = armAngle(pose, side, t) * 0.8;
+    const sx = side > 0 ? 156 : 44;
+    return (
+      <g transform={`rotate(${a} ${sx} 140)`}>
+        <path d={`M ${sx} 132 q ${side * 26} 40 ${side * 6} 82 q ${-side * 22} -24 ${-side * 6} -82 Z`} fill={dark} />
+      </g>
+    );
+  };
+  const open = talk * 6;
+  const eye = (x: number) => (
+    <g>
+      <circle cx={x} cy={120} r={17} fill="#C4B5FD" />
+      <circle cx={x} cy={120} r={12.5} fill="#fff" />
+      <Eye x={x} y={121} mood={mood} blink={blink} r={7.5} fill="#3B0764" />
+    </g>
+  );
+  return (
+    <g>
+      <g stroke="#E9C46A" strokeWidth={5} strokeLinecap="round">
+        <line x1={86} y1={222} x2={82} y2={242} />
+        <line x1={114} y1={222} x2={118} y2={242} />
+      </g>
+      <path d="M 100 196 L 70 246 L 100 232 L 130 246 Z" fill={dark} />
+      {wing(-1)}
+      {wing(1)}
+      <path d="M 96 62 Q 92 34 112 40 Q 100 46 108 64" fill={dark} />
+      <ellipse cx={100} cy={146} rx={66} ry={80} fill={body} />
+      <path d="M 58 110 Q 70 76 104 70" stroke={sheen} strokeWidth={8} fill="none" strokeLinecap="round" opacity={0.6} />
+      <ellipse cx={100} cy={182} rx={38} ry={34} fill={tint(body, 0.12)} />
+      <Brows lx={78} rx={122} y={98} mood={mood} color="#C4B5FD" />
+      {eye(78)}
+      {eye(122)}
+      <Blush x={62} y={148} mood={mood} />
+      <Blush x={138} y={148} mood={mood} />
+      <path d={`M 88 140 L 112 140 L 100 ${156 - open * 0.3} Z`} fill="#F4E285" stroke="#C9A227" strokeWidth={2} strokeLinejoin="round" />
+      <path d={`M 91 ${145 + open} L 109 ${145 + open} L 100 ${157 + open} Z`} fill="#E9C46A" stroke="#C9A227" strokeWidth={2} strokeLinejoin="round" />
+      {/* a blue twig, the bowerbird's favourite thing */}
+      {pose === 'idle' && <g transform={`rotate(${Math.sin(t * 0.08) * 4} 152 188)`}><line x1={140} y1={200} x2={176} y2={170} stroke="#3B82F6" strokeWidth={6} strokeLinecap="round" /><circle cx={178} cy={168} r={6} fill="#60A5FA" /></g>}
+    </g>
+  );
+}
+
+// ── Hoot: an owl teacher with glasses ───────────────────────────
+function Hoot({ mood, blink, talk, t, pose, color }: FaceProps) {
+  const body = color ?? '#9A6B43';
+  const dark = tint(body, -0.25);
+  const face = '#F6E7CB';
+  const wing = (side: number) => {
+    const a = armAngle(pose, side, t) * 0.75;
+    const sx = side > 0 ? 158 : 42;
+    return (
+      <g transform={`rotate(${a} ${sx} 138)`}>
+        <ellipse cx={sx + side * 2} cy={174} rx={18} ry={42} fill={dark} />
+      </g>
+    );
+  };
+  const open = talk * 7;
+  const eye = (x: number) => (
+    <g>
+      <circle cx={x} cy={118} r={22} fill="#fff" stroke="#F59E0B" strokeWidth={4} />
+      <Eye x={x} y={119} mood={mood} blink={blink} r={9} />
+    </g>
+  );
+  return (
+    <g>
+      <g stroke="#E58A08" strokeWidth={5} strokeLinecap="round">
+        <line x1={84} y1={224} x2={80} y2={242} />
+        <line x1={116} y1={224} x2={120} y2={242} />
+      </g>
+      {wing(-1)}
+      {wing(1)}
+      <path d="M 44 84 L 50 38 L 80 70 Z" fill={dark} />
+      <path d="M 156 84 L 150 38 L 120 70 Z" fill={dark} />
+      <ellipse cx={100} cy={146} rx={70} ry={82} fill={body} />
+      <path d="M 52 116 Q 52 74 100 74 Q 148 74 148 116 Q 148 150 100 158 Q 52 150 52 116 Z" fill={face} />
+      <g fill={dark} opacity={0.35}>
+        {[0, 1, 2].map((r) => [0, 1, 2, 3].map((c) => <path key={`${r}${c}`} d={`M ${70 + c * 20 - (r % 2) * 10} ${178 + r * 14} q 6 6 12 0`} stroke={dark} strokeWidth={3} fill="none" />))}
+      </g>
+      <Brows lx={78} rx={122} y={88} mood={mood} color={dark} />
+      {eye(78)}
+      {eye(122)}
+      {/* glasses bridge */}
+      <path d="M 96 114 Q 100 108 104 114" stroke="#334155" strokeWidth={3.5} fill="none" />
+      <circle cx={78} cy={118} r={24} fill="none" stroke="#334155" strokeWidth={3.5} />
+      <circle cx={122} cy={118} r={24} fill="none" stroke="#334155" strokeWidth={3.5} />
+      <Blush x={60} y={142} mood={mood} />
+      <Blush x={140} y={142} mood={mood} />
+      <path d={`M 92 136 L 108 136 L 100 ${150 - open * 0.2} Z`} fill="#F59E0B" stroke="#B45309" strokeWidth={2} strokeLinejoin="round" />
+      {talk > 0 && <path d={`M 94 ${140 + open} L 106 ${140 + open} L 100 ${150 + open} Z`} fill="#E58A08" stroke="#B45309" strokeWidth={2} strokeLinejoin="round" />}
+      {mood === 'thinking' && <text x={150} y={52} fontSize={34} fontWeight={700} fill="#F59E0B">?</text>}
+    </g>
+  );
+}

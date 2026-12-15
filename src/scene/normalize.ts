@@ -3,6 +3,7 @@
 import { THEMES, color, PALETTE, PALETTE_ORDER, type Theme } from './theme';
 import { graphemes } from './graphemes';
 import { diagramScene } from '../diagram/scene';
+import { readTime } from '../diagram/timeline';
 
 export { graphemes };
 
@@ -330,6 +331,37 @@ export function normalize(input: unknown, opts: { fps?: number } = {}): NMovie {
     const top = title ? H * (W > H ? (sub ? 0.2 : 0.165) : 0.14) : H * 0.05;
     const bottom = ds.captions.length ? H * (W > H ? 0.855 : 0.87) : H * 0.96;
     const box = { x: W * 0.03, y: top, w: W * 0.94, h: bottom - top };
+    // a presenter character beside the diagram, reacting to each step
+    const mz = mascotOf(sIn.mascot ?? sIn.presenter ?? sIn.diagram?.mascot);
+    let mascotEl: El | null = null;
+    if (mz) {
+      const ch = Math.min(H * (W > H ? 0.4 : 0.2), 430 * u) * mz.size;
+      const cw = ch * 0.8;
+      let cx: number, cy: number;
+      if (W > H) {
+        const reserve = cw + W * 0.02;
+        if (mz.side === 'left') { box.x += reserve; cx = W * 0.012 + cw / 2; } else cx = W - W * 0.012 - cw / 2;
+        box.w -= reserve;
+        cy = bottom - ch / 2 - 8 * u;
+      } else {
+        box.h -= ch * 0.85;
+        cx = mz.side === 'left' ? W * 0.06 + cw / 2 : W * 0.94 - cw / 2;
+        cy = bottom - ch / 2 - 8 * u;
+      }
+      const steps = ds.tl.steps;
+      const script = steps.map((st, k) => {
+        const own = ds.model.steps[k]?.mascot;
+        const focus = st.focusNodes.length || st.flows.length;
+        const mood = own?.mood || (k === 0 ? mz.mood : k === steps.length - 1 && steps.length > 1 ? 'excited' : focus ? 'neutral' : 'happy');
+        const pose = own?.pose || (k === 0 ? 'wave' : k === steps.length - 1 && steps.length > 1 ? 'cheer' : focus ? 'point' : 'idle');
+        return { at: st.start / fps, mood, pose, say: own?.say ?? '' };
+      });
+      const talk = mz.talk ? steps.filter((st) => st.say).map((st) => [st.start / fps, (st.start + Math.min(st.end - st.start, readTime(st.say) * fps * 0.8)) / fps]) : [];
+      mascotEl = {
+        i: 1, id: 'mascot', type: 'character', x: cx, y: cy, w: cw, h: ch, at: 0, until: null, enter: 'pop', exit: 'none', emph: [],
+        color: accent, scale: mz.size, p: { who: mz.who, color: mz.color || undefined, facing: mz.side === 'left' ? 'right' : 'left', mood: mz.mood, script, talk }, done: 20,
+      };
+    }
     let dur = sIn.duration != null ? sec(Math.max(1, Math.min(300, num(sIn.duration, 5)))) : ds.tl.dur;
     dur = Math.max(dur, sec(1));
     const captions = ds.captions.map((c, k) => ({ at: c.at, until: k === ds.captions.length - 1 ? Math.max(c.until, dur - sec(0.3)) : c.until, text: c.text }));
@@ -340,11 +372,27 @@ export function normalize(input: unknown, opts: { fps?: number } = {}): NMovie {
       p: { ds }, done: ds.tl.dur,
     };
     return {
-      index: si, start: 0, dur, title, sub, captions, els: [el],
+      index: si, start: 0, dur, title, sub, captions, els: mascotEl ? [el, mascotEl] : [el],
       transition: str(sIn.transition, si === 0 ? 'none' : 'fade').toLowerCase(),
       camera: [], bg: sIn.background ? color(sIn.background, '') || null : null,
       // stop just before the caption starts fading out
       stops: ds.tl.steps.map((s) => Math.min(dur - 1, s.end - 7)).filter((x, i, a) => i === 0 || x > a[i - 1]),
+    };
+  }
+
+  function mascotOf(v: any): { who: string; side: string; mood: string; color: string; size: number; talk: boolean } | null {
+    if (!v) return null;
+    if (v === true) v = 'bowie';
+    if (typeof v === 'string') v = { who: v };
+    if (typeof v !== 'object') return null;
+    const who = str(v.who ?? v.name ?? v.character, 'bowie').toLowerCase();
+    return {
+      who,
+      side: /left|ซ้าย/i.test(str(v.side ?? v.position ?? v.at)) ? 'left' : 'right',
+      mood: str(v.mood, 'happy'),
+      color: v.color ? color(v.color, '') : '',
+      size: Math.max(0.6, Math.min(1.4, sizeWord(v.size ?? 1))),
+      talk: v.talk !== false,
     };
   }
 
